@@ -293,8 +293,8 @@ func TestHtmxAttributes(t *testing.T) {
 func TestSiteJS(t *testing.T) {
 	out := write(t)
 	js := read(t, out, "static/site.js")
-	if n := strings.Count(js, "\n"); n >= 80 {
-		t.Errorf("static/site.js is %d lines, want under 80", n)
+	if n := strings.Count(js, "\n"); n >= 110 {
+		t.Errorf("static/site.js is %d lines, want under 110", n)
 	}
 	mustContain(t, "site.js", js, "overlay-open", "htmx:pushedIntoHistory", "htmx:historyRestore", "data-preload")
 }

@@ -4,6 +4,7 @@
   // True when the open overlay got its own history entry (opened from the
   // grid), so closing it is a Back. False after a direct permalink visit.
   var openedByPush = false, touch = null;
+
   function container() { return document.getElementById("overlay"); }
   function panel() { return document.querySelector("#overlay .overlay"); }
 
@@ -35,6 +36,7 @@
     var a = document.querySelector('#overlay [data-nav="' + dir + '"]');
     if (a) a.click();
   }
+
   function modified(e) { return e.ctrlKey || e.metaKey || e.altKey || e.shiftKey; }
 
   document.addEventListener("htmx:pushedIntoHistory", function () { openedByPush = true; });
@@ -47,10 +49,16 @@
     preload();
   });
 
-  // Capture phase, so htmx's boosted handler on the ✕ link never sees it.
+  // Capture phase, so htmx's handlers on the links never see these clicks.
   document.addEventListener("click", function (e) {
-    var a = e.target.closest && e.target.closest("#overlay .close");
-    if (!a || e.button !== 0 || modified(e)) return;
+    if (!e.target.closest) return;
+    if (modified(e)) {
+      // htmx would cancel a modified click on an hx-get link and swap in
+      // place; let the browser open its href (new tab, window) instead.
+      if (e.target.closest("a[hx-get]")) e.stopPropagation();
+      return;
+    }
+    if (e.button !== 0 || !e.target.closest("#overlay .close")) return;
     e.preventDefault();
     e.stopPropagation();
     close();
