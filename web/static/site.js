@@ -18,8 +18,13 @@
   function preload() {
     var p = document.querySelector("#overlay [data-preload]");
     if (!p) return;
-    p.getAttribute("data-preload").split(/\s+/).forEach(function (url) {
-      if (url) new Image().src = url;
+    // One srcset per neighbour, "|"-separated. Same sizes as the overlay's
+    // <img>, so the browser fetches the candidate it will use there.
+    p.getAttribute("data-preload").split("|").forEach(function (srcset) {
+      if (!srcset) return;
+      var img = new Image();
+      img.sizes = "100vw";
+      img.srcset = srcset;
     });
   }
 

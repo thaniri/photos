@@ -56,15 +56,17 @@ func (p *photoView) AR() string {
 	return fmt.Sprintf("%.4f", float64(p.Full.W)/float64(p.Full.H))
 }
 
-// Preload is the space-separated mobile URLs of the neighbouring photos.
+// Preload is the neighbouring photos' srcsets, separated by "|" (which
+// never occurs in a srcset of /img/ URLs), so site.js can preload the same
+// candidate the browser will pick when the overlay shows that photo.
 func (p *photoView) Preload() string {
-	var urls []string
+	var sets []string
 	for _, n := range []*photoView{p.Prev, p.Next} {
 		if n != nil {
-			urls = append(urls, n.Mobile.URL)
+			sets = append(sets, string(n.Srcset()))
 		}
 	}
-	return strings.Join(urls, " ")
+	return strings.Join(sets, "|")
 }
 
 var funcs = template.FuncMap{

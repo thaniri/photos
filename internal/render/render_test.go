@@ -162,10 +162,10 @@ func TestOverlayFragmentPrevNext(t *testing.T) {
 	only := read(t, out, "album/b/q1/overlay.html")
 
 	mustContain(t, "first", first, `class="next" href="/album/a/p2/"`, `data-album="/album/a/"`,
-		`data-preload="/img/p2-mobile.jpg"`, `<a class="close" href="/album/a/"`, "✕")
+		`data-preload="/img/p2-mobile.jpg 720w, /img/p2-full.jpg 1440w"`, `<a class="close" href="/album/a/"`, "✕")
 	mustNotContain(t, "first", first, `class="prev"`, "<html")
 	mustContain(t, "mid", mid, `class="prev" href="/album/a/p1/"`, `class="next" href="/album/a/p3/"`,
-		`data-preload="/img/p1-mobile.jpg /img/h-mobile.jpg"`)
+		`data-preload="/img/p1-mobile.jpg 1280w, /img/p1-full.jpg 2560w|/img/h-mobile.jpg 1000w, /img/h-full.jpg 1000w"`)
 	mustContain(t, "last", last, `class="prev" href="/album/a/p2/"`)
 	mustNotContain(t, "last", last, `class="next"`)
 	mustNotContain(t, "only", only, `class="prev"`, `class="next"`)
