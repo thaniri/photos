@@ -114,6 +114,9 @@ func assembleAlbum(cfg config.Site, f album.File, src []SourcePhoto, warn func(s
 			ExifLine: ExifLine(sp.Exif, cfg, warn),
 			Variants: sp.Variants,
 		}
+		if sp.Exif.FNumber == 0 && sp.Exif.ExposureTime == 0 && sp.Exif.ISO == 0 {
+			warn(fmt.Sprintf("%s: %s has no exposure fields (aperture, shutter, ISO); leaving out its shooting-details line", name, sp.File))
+		}
 		if p.Taken.IsZero() {
 			warn(fmt.Sprintf("%s: %s has no capture date; using file modification time", name, sp.File))
 			p.Taken = sp.ModTime

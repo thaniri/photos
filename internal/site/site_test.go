@@ -14,7 +14,7 @@ import (
 func day(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 12, 0, 0, 0, time.UTC) }
 
 func sp(file string, taken time.Time) SourcePhoto {
-	return SourcePhoto{File: file, Exif: meta.Exif{Taken: taken}, ModTime: day(2030, 1, 1),
+	return SourcePhoto{File: file, Exif: meta.Exif{Taken: taken, ISO: 100}, ModTime: day(2030, 1, 1),
 		Variants: pipeline.Variants{Thumb: pipeline.Variant{URL: "/img/" + file}}}
 }
 
@@ -213,5 +213,22 @@ func TestHero(t *testing.T) {
 		if !strings.Contains(err.Error(), "hero") {
 			t.Errorf("%s: err = %v", bad, err)
 		}
+	}
+}
+
+func TestWarnsWhenNoExposureFields(t *testing.T) {
+	photos := map[string][]SourcePhoto{"a": {
+		{File: "bare.jpg", Exif: meta.Exif{Taken: day(2020, 1, 1)}},
+		{File: "full.jpg", Exif: meta.Exif{Taken: day(2020, 1, 2), ISO: 100}},
+	}}
+	_, w := assemble(t, []album.File{{Slug: "a", Folder: "x"}}, photos)
+	var got []string
+	for _, m := range w {
+		if strings.Contains(m, "exposure") {
+			got = append(got, m)
+		}
+	}
+	if len(got) != 1 || !strings.Contains(got[0], "a.toml") || !strings.Contains(got[0], "bare.jpg") {
+		t.Errorf("exposure warnings = %q, want exactly one naming a.toml and bare.jpg", got)
 	}
 }
