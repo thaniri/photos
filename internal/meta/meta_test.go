@@ -20,6 +20,8 @@ var forbidden = []string{"GPS", "IPTC", "City", "Title", "SerialNumber", "Keywor
 func fixture(t *testing.T, path string, w, h int) string {
 	t.Helper()
 	testutil.WriteJPEG(t, path, w, h)
+	thumb := filepath.Join(t.TempDir(), "thumb.jpg")
+	testutil.WriteJPEG(t, thumb, 8, 6)
 	testutil.Exiftool(t, "-overwrite_original",
 		"-EXIF:Make=SONY", "-EXIF:Model=ILCE-7M3",
 		"-EXIF:LensModel=E 17-28mm F2.8-2.8",
@@ -32,11 +34,13 @@ func fixture(t *testing.T, path string, w, h int) string {
 		"-IPTC:City=Nelson", "-XMP-dc:Title=Secret",
 		"-EXIF:SerialNumber=1234", "-XMP-aux:SerialNumber=5678",
 		"-IPTC:Keywords=private",
+		"-ThumbnailImage<="+thumb,
+		"-XMP-xmpMM:DocumentID=x", "-XMP-photoshop:City=x",
 		"-ICC_Profile<=testdata/srgb.icc",
 		path)
 	// Prove the forbidden fields really are in the source.
 	all := testutil.Exiftool(t, "-a", "-G1", "-s", path)
-	for _, f := range forbidden {
+	for _, f := range append([]string{"ThumbnailImage", "XMP-xmpMM", "XMP-photoshop"}, forbidden...) {
 		if !strings.Contains(all, f) {
 			t.Fatalf("fixture source lacks %q, tagging failed:\n%s", f, all)
 		}
