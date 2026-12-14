@@ -1,0 +1,14 @@
+{{define "content"}}
+{{- with .Hero}}
+<a class="hero" href="{{.URL}}"><img src="{{.Mobile.URL}}" srcset="{{.Srcset}}" sizes="100vw" width="{{.Mobile.W}}" height="{{.Mobile.H}}" alt="{{.Alt}}" loading="eager" fetchpriority="high"></a>
+{{- end}}
+<ul class="albums">
+{{- range .Albums}}
+<li><a class="card" href="{{.URL}}">
+<img src="{{.Cover.Thumb.URL}}" width="{{.Cover.Thumb.W}}" height="{{.Cover.Thumb.H}}" alt="{{.Cover.Alt}}" loading="lazy">
+<span class="card-title">{{.Title}}</span>
+<span class="meta"><span>{{count (len .Photos)}}</span><time datetime="{{.Date.Format "2006-01-02"}}">{{.Date.Format "Jan 2006"}}</time></span>
+</a></li>
+{{- end}}
+</ul>
+{{end}}

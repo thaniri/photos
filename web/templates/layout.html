@@ -1,0 +1,21 @@
+{{define "layout"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+<link rel="stylesheet" href="/static/site.css">
+</head>
+<body hx-boost="true"{{if .Overlay}} class="overlay-open"{{end}}>
+<header class="site-header">
+<a class="site-title" href="/">{{upper .Site.Config.Title}}</a>
+{{with .Site.Config.BlogURL}}<a class="blog" href="{{.}}">{{host .}}</a>{{end}}
+</header>
+<main>
+{{template "content" .}}
+</main>
+<div id="overlay">{{with .Overlay}}{{template "overlay" .}}{{end}}</div>
+<footer class="site-footer">© {{.Year}} Marek Slabicki</footer>
+</body>
+</html>
+{{end}}

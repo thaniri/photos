@@ -1,0 +1,14 @@
+{{define "content"}}{{with .Album}}
+<header class="album-header">
+<h1>{{.Title}}</h1>
+<p class="meta"><span>{{count (len .Photos)}}</span><time datetime="{{.Date.Format "2006-01-02"}}">{{.Date.Format "Jan 2006"}}</time></p>
+{{- with .Description}}
+<p class="description">{{.}}</p>
+{{- end}}
+</header>
+<div class="grid">
+{{- range .Photos}}
+<a class="cell" href="{{.URL}}" style="--ar: {{.AR}}"><img src="{{.Thumb.URL}}" width="{{.Thumb.W}}" height="{{.Thumb.H}}" alt="{{.Alt}}" loading="lazy"></a>
+{{- end}}
+</div>
+{{end}}{{end}}
