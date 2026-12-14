@@ -97,7 +97,7 @@ func TestBuildEndToEnd(t *testing.T) {
 		}
 		srcBytes[string(b)] = true
 	}
-	filepath.WalkDir(out, func(p string, d os.DirEntry, err error) error {
+	err = filepath.WalkDir(out, func(p string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
@@ -110,6 +110,9 @@ func TestBuildEndToEnd(t *testing.T) {
 		}
 		return nil
 	})
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	// A second build reuses every variant.
 	stdout.Reset()
@@ -161,7 +164,10 @@ func TestBuildRefusesUnmarkedOutDir(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), render.Marker) {
 		t.Fatalf("err = %v, want refusal mentioning %s", err, render.Marker)
 	}
-	entries, _ := os.ReadDir(out)
+	entries, err := os.ReadDir(out)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if len(entries) != 1 || entries[0].Name() != "precious.txt" {
 		t.Errorf("out dir changed: %v", entries)
 	}

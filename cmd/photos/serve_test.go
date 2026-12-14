@@ -18,7 +18,9 @@ func TestServeS3Semantics(t *testing.T) {
 		"img/x.jpg":          "\xff\xd8\xff\xe0jpeg",
 	} {
 		p := filepath.Join(dir, name)
-		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
