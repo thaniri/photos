@@ -160,3 +160,50 @@ func TestEmptyAlbumErrors(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+func TestPhotoSlugCollision(t *testing.T) {
+	photos := map[string][]SourcePhoto{"a": {sp("DSC_1.jpg", day(2020, 1, 1)), sp("dsc_1.JPG", day(2020, 1, 2))}}
+	err := assembleErr(t, config.Site{}, []album.File{{Slug: "a", Folder: "x"}}, photos)
+	for _, want := range []string{"a.toml", "DSC_1.jpg", "dsc_1.JPG"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("err %q lacks %q", err, want)
+		}
+	}
+}
+
+func TestPhotoSlugOddName(t *testing.T) {
+	photos := map[string][]SourcePhoto{"a": {sp("DSC 01434 (2).JPG", day(2020, 1, 1))}}
+	s, _ := assemble(t, []album.File{{Slug: "a", Folder: "x"}}, photos)
+	if got := s.Albums[0].Photos[0].Slug; got != "dsc-01434-2" {
+		t.Errorf("slug = %q", got)
+	}
+}
+
+func TestHero(t *testing.T) {
+	photos := map[string][]SourcePhoto{
+		"nelson": {sp("DSC01433.jpg", day(2018, 1, 1)), sp("DSC01434.jpg", day(2018, 1, 2))},
+		"newer":  {sp("N.jpg", day(2020, 1, 1))},
+	}
+	files := []album.File{{Slug: "nelson", Folder: "Nelson 2018-01-01"}, {Slug: "newer", Folder: "Newer 2026-01-01"}}
+
+	s, _ := assemble(t, files, photos)
+	if s.Hero.File != "N.jpg" {
+		t.Errorf("default hero = %s", s.Hero.File)
+	}
+
+	var w warnings
+	s, err := Assemble(config.Site{Hero: "nelson/DSC01434.jpg"}, files, photos, w.add)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Hero.File != "DSC01434.jpg" {
+		t.Errorf("explicit hero = %s", s.Hero.File)
+	}
+
+	for _, bad := range []string{"nelson/missing.jpg", "nope/N.jpg", "noslash"} {
+		err := assembleErr(t, config.Site{Hero: bad}, files, photos)
+		if !strings.Contains(err.Error(), "hero") {
+			t.Errorf("%s: err = %v", bad, err)
+		}
+	}
+}

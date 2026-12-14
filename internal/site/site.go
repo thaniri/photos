@@ -69,10 +69,33 @@ func Assemble(cfg config.Site, files []album.File, photos map[string][]SourcePho
 		}
 		return a.Slug < b.Slug
 	})
-	if len(s.Albums) > 0 {
+	if cfg.Hero != "" {
+		hero, err := findHero(s, cfg.Hero)
+		if err != nil {
+			return nil, err
+		}
+		s.Hero = hero
+	} else if len(s.Albums) > 0 {
 		s.Hero = s.Albums[0].Cover
 	}
 	return s, nil
+}
+
+// findHero resolves site.toml's "<album-slug>/<FILE.jpg>".
+func findHero(s *Site, ref string) (*Photo, error) {
+	slug, file, ok := strings.Cut(ref, "/")
+	if !ok {
+		return nil, fmt.Errorf("site.toml: hero %q must look like \"<album-slug>/<FILE.jpg>\"", ref)
+	}
+	for _, a := range s.Albums {
+		if a.Slug == slug {
+			if p := byFile(a, file); p != nil {
+				return p, nil
+			}
+			break
+		}
+	}
+	return nil, fmt.Errorf("site.toml: hero %q matches no published photo", ref)
 }
 
 func assembleAlbum(cfg config.Site, f album.File, src []SourcePhoto, warn func(string)) (*Album, error) {
@@ -111,6 +134,14 @@ func assembleAlbum(cfg config.Site, f album.File, src []SourcePhoto, warn func(s
 		}
 		return p.File < q.File
 	})
+
+	slugs := map[string]string{}
+	for _, p := range a.Photos {
+		if other, dup := slugs[p.Slug]; dup {
+			return nil, fmt.Errorf("%s: %s and %s both become slug %q; rename one", name, other, p.File, p.Slug)
+		}
+		slugs[p.Slug] = p.File
+	}
 
 	for key := range f.Photos {
 		if byFile(a, key) == nil {
