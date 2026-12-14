@@ -8,7 +8,7 @@
 </header>
 <div class="grid">
 {{- range .Photos}}
-<a class="cell" href="{{.URL}}" style="--ar: {{.AR}}"><img src="{{.Thumb.URL}}" width="{{.Thumb.W}}" height="{{.Thumb.H}}" alt="{{.Alt}}" loading="lazy"></a>
+<a class="cell" href="{{.URL}}" hx-get="{{.URL}}overlay.html" hx-target="#overlay" hx-swap="innerHTML" hx-push-url="{{.URL}}" style="--ar: {{.AR}}"><img src="{{.Thumb.URL}}" width="{{.Thumb.W}}" height="{{.Thumb.H}}" alt="{{.Alt}}" loading="lazy"></a>
 {{- end}}
 </div>
 {{end}}{{end}}

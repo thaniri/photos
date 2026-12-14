@@ -252,3 +252,40 @@ func TestWriteFreshDirGetsMarker(t *testing.T) {
 		}
 	}
 }
+
+func TestHtmxAttributes(t *testing.T) {
+	out := write(t)
+	album := read(t, out, "album/a/index.html")
+	mustContain(t, "album cells", album,
+		`<a class="cell" href="/album/a/p1/" hx-get="/album/a/p1/overlay.html" hx-target="#overlay" hx-swap="innerHTML" hx-push-url="/album/a/p1/"`,
+		`hx-get="/album/a/p3/overlay.html" hx-target="#overlay" hx-swap="innerHTML" hx-push-url="/album/a/p3/"`,
+	)
+
+	mid := read(t, out, "album/a/p2/overlay.html")
+	mustContain(t, "mid overlay", mid,
+		`<a class="prev" href="/album/a/p1/" hx-get="/album/a/p1/overlay.html" hx-target="#overlay" hx-swap="innerHTML" hx-replace-url="/album/a/p1/" data-nav="prev"`,
+		`<a class="next" href="/album/a/p3/" hx-get="/album/a/p3/overlay.html" hx-target="#overlay" hx-swap="innerHTML" hx-replace-url="/album/a/p3/" data-nav="next"`,
+	)
+	// Prev/next replace the URL so Back closes the overlay; only cells push.
+	mustNotContain(t, "mid overlay", mid, "hx-push-url")
+	// The close link stays a plain link; site.js handles it.
+	mustContain(t, "mid overlay", mid, `<a class="close" href="/album/a/" aria-label="Close">`)
+
+	// Permalink pages carry the same overlay markup inside #overlay.
+	mustContain(t, "permalink", read(t, out, "album/a/p2/index.html"),
+		`hx-replace-url="/album/a/p3/" data-nav="next"`)
+
+	scripts := []string{
+		`<script src="/static/htmx.min.js" defer></script>`,
+		`<script src="/static/site.js" defer></script>`,
+	}
+	for _, rel := range []string{"index.html", "404.html", "album/a/index.html", "album/a/p1/index.html"} {
+		mustContain(t, rel, read(t, out, rel), scripts...)
+	}
+
+	htmx := read(t, out, "static/htmx.min.js")
+	if len(htmx) <= 40*1024 {
+		t.Errorf("static/htmx.min.js is %d bytes, want > 40 KB", len(htmx))
+	}
+	mustContain(t, "htmx.min.js", htmx, "htmx", `version:"2.0.4"`)
+}

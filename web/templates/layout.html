@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{.Title}}</title>
 <link rel="stylesheet" href="/static/site.css">
+<script src="/static/htmx.min.js" defer></script>
+<script src="/static/site.js" defer></script>
 </head>
 <body hx-boost="true"{{if .Overlay}} class="overlay-open"{{end}}>
 <header class="site-header">

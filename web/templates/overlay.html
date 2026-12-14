@@ -16,10 +16,10 @@
 {{- end}}
 </figure>
 {{- with .Prev}}
-<a class="prev" href="{{.URL}}" aria-label="Previous photo">‹</a>
+<a class="prev" href="{{.URL}}" hx-get="{{.URL}}overlay.html" hx-target="#overlay" hx-swap="innerHTML" hx-replace-url="{{.URL}}" data-nav="prev" aria-label="Previous photo">‹</a>
 {{- end}}
 {{- with .Next}}
-<a class="next" href="{{.URL}}" aria-label="Next photo">›</a>
+<a class="next" href="{{.URL}}" hx-get="{{.URL}}overlay.html" hx-target="#overlay" hx-swap="innerHTML" hx-replace-url="{{.URL}}" data-nav="next" aria-label="Next photo">›</a>
 {{- end}}
 <a class="close" href="{{.Album.URL}}" aria-label="Close">✕</a>
 </div>
