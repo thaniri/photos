@@ -4,6 +4,9 @@
   // True when the open overlay got its own history entry (opened from the
   // grid), so closing it is a Back. False after a direct permalink visit.
   var openedByPush = false, touch = null;
+  // Set between history.back() and its popstate, so a second Esc or ✕
+  // in that window does not go back twice.
+  var closing = false;
 
   function container() { return document.getElementById("overlay"); }
   function panel() { return document.querySelector("#overlay .overlay"); }
@@ -30,8 +33,8 @@
 
   function close() {
     var p = panel();
-    if (!p) return;
-    if (openedByPush) { history.back(); return; }
+    if (!p || closing) return;
+    if (openedByPush) { closing = true; history.back(); return; }
     container().replaceChildren();
     sync();
     history.replaceState(null, "", p.dataset.album);
@@ -44,6 +47,7 @@
 
   function modified(e) { return e.ctrlKey || e.metaKey || e.altKey || e.shiftKey; }
 
+  window.addEventListener("popstate", function () { closing = false; });
   document.addEventListener("htmx:pushedIntoHistory", function () { openedByPush = true; });
   document.addEventListener("htmx:historyRestore", function () { openedByPush = false; sync(); });
   document.addEventListener("htmx:afterSettle", function (e) {
