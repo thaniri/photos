@@ -117,3 +117,26 @@ func generate(srcPath string, ex meta.Exif, paths map[string]string) (map[string
 	}
 	return dims, nil
 }
+
+// Prune removes regular files directly inside outDir/img whose names are not
+// in keep, returning how many were removed. A missing img dir is not an error.
+func Prune(outDir string, keep map[string]bool) (removed int, err error) {
+	dir := filepath.Join(outDir, "img")
+	entries, err := os.ReadDir(dir)
+	if os.IsNotExist(err) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	for _, e := range entries {
+		if e.IsDir() || keep[e.Name()] {
+			continue
+		}
+		if err := os.Remove(filepath.Join(dir, e.Name())); err != nil {
+			return removed, err
+		}
+		removed++
+	}
+	return removed, nil
+}

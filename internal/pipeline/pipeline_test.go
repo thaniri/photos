@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/thaniri/photos/internal/imaging"
@@ -147,7 +148,7 @@ func TestProcessCacheHit(t *testing.T) {
 	}
 }
 
-func TestReexportNewHash(t *testing.T) {
+func TestReexportNewHashAndPrune(t *testing.T) {
 	dir := t.TempDir()
 	src := filepath.Join(dir, "a.jpg")
 	testutil.WriteJPEG(t, src, 3000, 2000)
@@ -171,5 +172,34 @@ func TestReexportNewHash(t *testing.T) {
 	}
 	if v1.Full.URL == v2.Full.URL {
 		t.Fatal("hash did not change after re-export")
+	}
+
+	keep := map[string]bool{}
+	for _, u := range []string{v2.Thumb.URL, v2.Mobile.URL, v2.Full.URL} {
+		keep[strings.TrimPrefix(u, "/img/")] = true
+	}
+	removed, err := Prune(out, keep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if removed != 3 {
+		t.Errorf("removed %d, want 3", removed)
+	}
+	for _, u := range []string{v1.Thumb.URL, v1.Mobile.URL, v1.Full.URL} {
+		if _, err := os.Stat(filepath.Join(out, filepath.FromSlash(u))); !os.IsNotExist(err) {
+			t.Errorf("%s still present", u)
+		}
+	}
+	for _, u := range []string{v2.Thumb.URL, v2.Mobile.URL, v2.Full.URL} {
+		if _, err := os.Stat(filepath.Join(out, filepath.FromSlash(u))); err != nil {
+			t.Errorf("%s missing: %v", u, err)
+		}
+	}
+}
+
+func TestPruneMissingImgDir(t *testing.T) {
+	n, err := Prune(t.TempDir(), nil)
+	if err != nil || n != 0 {
+		t.Errorf("got %d, %v", n, err)
 	}
 }
