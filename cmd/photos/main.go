@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"path"
 	"path/filepath"
@@ -26,8 +27,6 @@ commands:
   serve       serve public/ locally
   new-album   create or update an album file from an export folder
 `
-
-var errNotImplemented = errors.New("not implemented")
 
 var commands = map[string]func(args []string) error{
 	"build":     buildCmd,
@@ -174,9 +173,45 @@ func runBuild(cfgPath, albumsDir, outDir string, stdout, stderr io.Writer) error
 func variantFile(v pipeline.Variant) string { return path.Base(v.URL) }
 
 func runServe(args []string) error {
-	fs := flag.NewFlagSet("serve", flag.ExitOnError)
-	fs.Parse(args)
-	return errNotImplemented
+	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	dir := fs.String("dir", "public", "directory to serve")
+	addr := fs.String("addr", "localhost:8080", "listen address")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 {
+		return errors.New("usage: photos serve [-dir public] [-addr localhost:8080]")
+	}
+	if _, err := os.Stat(filepath.Join(*dir, "index.html")); err != nil {
+		return fmt.Errorf("%w (run photos build first)", err)
+	}
+	fmt.Printf("serving %s at http://%s/\n", *dir, *addr)
+	return http.ListenAndServe(*addr, serveHandler(*dir))
+}
+
+// serveHandler serves dir like an S3 website endpoint: "/path/" serves
+// path/index.html, and anything missing gets 404.html with status 404.
+func serveHandler(dir string) http.Handler {
+	files := http.FileServer(http.Dir(dir))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		target := filepath.Join(dir, filepath.FromSlash(path.Clean("/"+r.URL.Path)))
+		info, err := os.Stat(target)
+		if err == nil && info.IsDir() {
+			_, err = os.Stat(filepath.Join(target, "index.html"))
+		}
+		if err != nil {
+			body, err := os.ReadFile(filepath.Join(dir, "404.html"))
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(http.StatusNotFound)
+			w.Write(body)
+			return
+		}
+		files.ServeHTTP(w, r)
+	})
 }
 
 func runNewAlbum(args []string) error {
