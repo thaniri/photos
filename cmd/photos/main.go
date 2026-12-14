@@ -5,11 +5,18 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
+	"path"
 	"path/filepath"
+	"time"
 
 	"github.com/thaniri/photos/internal/album"
 	"github.com/thaniri/photos/internal/config"
+	"github.com/thaniri/photos/internal/meta"
+	"github.com/thaniri/photos/internal/pipeline"
+	"github.com/thaniri/photos/internal/render"
+	"github.com/thaniri/photos/internal/site"
 )
 
 const usage = `usage: photos <command> [flags]
@@ -23,7 +30,7 @@ commands:
 var errNotImplemented = errors.New("not implemented")
 
 var commands = map[string]func(args []string) error{
-	"build":     runBuild,
+	"build":     buildCmd,
 	"serve":     runServe,
 	"new-album": runNewAlbum,
 }
@@ -44,11 +51,127 @@ func main() {
 	}
 }
 
-func runBuild(args []string) error {
-	fs := flag.NewFlagSet("build", flag.ExitOnError)
-	fs.Parse(args)
-	return errNotImplemented
+func buildCmd(args []string) error {
+	fs := flag.NewFlagSet("build", flag.ContinueOnError)
+	configPath := fs.String("config", "site.toml", "site config file")
+	albumsDir := fs.String("albums", "albums", "albums directory")
+	outDir := fs.String("out", "public", "output directory")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() != 0 {
+		return errors.New("usage: photos build [-config site.toml] [-albums albums] [-out public]")
+	}
+	return runBuild(*configPath, *albumsDir, *outDir, os.Stdout, os.Stderr)
 }
+
+// runBuild generates the whole site into outDir. The summary goes to stdout;
+// warnings go to stderr and never fail the build.
+func runBuild(cfgPath, albumsDir, outDir string, stdout, stderr io.Writer) error {
+	cfg, err := config.Load(cfgPath)
+	if err != nil {
+		return err
+	}
+	if info, err := os.Stat(albumsDir); err != nil {
+		return fmt.Errorf("albums directory: %w", err)
+	} else if !info.IsDir() {
+		return fmt.Errorf("albums directory %s is not a directory", albumsDir)
+	}
+	files, err := album.LoadDir(albumsDir)
+	if err != nil {
+		return err
+	}
+	if len(files) == 0 {
+		return fmt.Errorf("%s: no album files (*.toml); run photos new-album first", albumsDir)
+	}
+
+	// Collect every source JPEG so EXIF is read with a single exiftool call.
+	type source struct {
+		slug, file, path string
+		modTime          time.Time
+	}
+	var sources []source
+	var paths []string
+	for _, f := range files {
+		dir := filepath.Join(cfg.Source, f.Folder)
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			return fmt.Errorf("%s: folder: %w", filepath.Join(albumsDir, f.Slug+".toml"), err)
+		}
+		for _, e := range entries {
+			if e.IsDir() || !album.IsJPEG(e.Name()) {
+				continue
+			}
+			info, err := e.Info()
+			if err != nil {
+				return err
+			}
+			p := filepath.Join(dir, e.Name())
+			sources = append(sources, source{f.Slug, e.Name(), p, info.ModTime()})
+			paths = append(paths, p)
+		}
+	}
+	exif, err := meta.Read(paths)
+	if err != nil {
+		return err
+	}
+
+	existing := map[string]bool{}
+	if entries, err := os.ReadDir(filepath.Join(outDir, "img")); err == nil {
+		for _, e := range entries {
+			existing[e.Name()] = true
+		}
+	}
+	photos := map[string][]site.SourcePhoto{}
+	processed, cached := 0, 0
+	for _, src := range sources {
+		v, err := pipeline.Process(src.path, exif[src.path], outDir)
+		if err != nil {
+			return err
+		}
+		if existing[variantFile(v.Thumb)] && existing[variantFile(v.Mobile)] && existing[variantFile(v.Full)] {
+			cached++
+		} else {
+			processed++
+		}
+		photos[src.slug] = append(photos[src.slug], site.SourcePhoto{
+			File: src.file, Exif: exif[src.path], ModTime: src.modTime, Variants: v,
+		})
+	}
+
+	s, err := site.Assemble(cfg, files, photos, func(msg string) {
+		fmt.Fprintf(stderr, "warning: %s\n", msg)
+	})
+	if err != nil {
+		return err
+	}
+	if err := render.Write(outDir, s); err != nil {
+		return err
+	}
+
+	// Keep exactly the variants the site references; this also sweeps
+	// stale re-exports and temp debris from interrupted runs.
+	keep := map[string]bool{}
+	count := 0
+	for _, a := range s.Albums {
+		for _, p := range a.Photos {
+			count++
+			for _, v := range []pipeline.Variant{p.Thumb, p.Mobile, p.Full} {
+				keep[variantFile(v)] = true
+			}
+		}
+	}
+	pruned, err := pipeline.Prune(outDir, keep)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(stdout, "built %d albums, %d photos (%d processed, %d cached, %d pruned)\n",
+		len(s.Albums), count, processed, cached, pruned)
+	return nil
+}
+
+// variantFile is the file name of v inside outDir/img.
+func variantFile(v pipeline.Variant) string { return path.Base(v.URL) }
 
 func runServe(args []string) error {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
