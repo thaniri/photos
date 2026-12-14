@@ -168,7 +168,9 @@ func views(s *site.Site) (albums []*albumView, hero *photoView) {
 	for _, a := range s.Albums {
 		av := &albumView{Album: a, URL: "/album/" + a.Slug + "/"}
 		for i, p := range a.Photos {
-			alt := p.Title
+			// Alt text is written separately; the visible title and caption
+			// are never reused, so screen readers don't hear them twice.
+			alt := p.Alt
 			if alt == "" {
 				alt = fmt.Sprintf("%s photo %d", a.Title, i+1)
 			}

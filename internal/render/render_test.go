@@ -24,7 +24,7 @@ func variants(name string, tw, th, mw, mh, fw, fh int) pipeline.Variants {
 
 // testSite has album "a" (landscape, portrait, small source) and album "b".
 func testSite() *site.Site {
-	p1 := &site.Photo{Slug: "p1", File: "P1.jpg", Title: "Lake", ExifLine: "Sony α7 III · 17mm",
+	p1 := &site.Photo{Slug: "p1", File: "P1.jpg", Title: "Lake", Alt: "A frozen lake below dark peaks.", ExifLine: "Sony α7 III · 17mm",
 		Variants: variants("p1", 600, 338, 1280, 720, 2560, 1440)}
 	p2 := &site.Photo{Slug: "p2", File: "P2.jpg", Caption: "<script>alert(1)</script>",
 		Variants: variants("p2", 338, 600, 720, 1280, 1440, 2560)}
@@ -123,7 +123,7 @@ func TestAlbumPageCells(t *testing.T) {
 		`width="600" height="338"`,
 		`style="--ar: 0.5625"`, `width="338" height="600"`, // portrait
 		`<title>Nelson — Marek Slabicki</title>`,
-		`alt="Lake"`, `alt="Nelson photo 2"`, `alt="Nelson photo 3"`,
+		`alt="A frozen lake below dark peaks."`, `alt="Nelson photo 2"`, `alt="Nelson photo 3"`,
 		`Snow.`, `3 photos`, `Oct 2026`,
 	)
 }
@@ -297,4 +297,28 @@ func TestSiteJS(t *testing.T) {
 		t.Errorf("static/site.js is %d lines, want under 110", n)
 	}
 	mustContain(t, "site.js", js, "overlay-open", "htmx:pushedIntoHistory", "htmx:historyRestore", "data-preload")
+}
+
+// Alt text is its own field: the visible title and caption are never
+// repeated to screen-reader users.
+func TestAltNeverReusesTitleOrCaption(t *testing.T) {
+	s := testSite()
+	q1 := s.Albums[1].Photos[0]
+	q1.Title, q1.Caption = "Old title", "Old caption" // visible text, no alt
+	out := t.TempDir()
+	if err := Write(out, s); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{"album/a/index.html", "album/a/p1/overlay.html", "album/a/p2/overlay.html",
+		"album/b/index.html", "album/b/q1/overlay.html", "index.html"} {
+		page := read(t, out, rel)
+		for _, bad := range []string{`alt="Lake"`, `alt="Old title"`, `alt="Old caption"`, `alt="&lt;script&gt;`} {
+			if strings.Contains(page, bad) {
+				t.Errorf("%s contains %s", rel, bad)
+			}
+		}
+	}
+	mustContain(t, "album b", read(t, out, "album/b/index.html"), `alt="Older photo 1"`)
+	mustContain(t, "p1 overlay", read(t, out, "album/a/p1/overlay.html"), `alt="A frozen lake below dark peaks."`)
+	mustContain(t, "q1 overlay", read(t, out, "album/b/q1/overlay.html"), `<p class="title">Old title</p>`, `<p class="caption">Old caption</p>`)
 }
