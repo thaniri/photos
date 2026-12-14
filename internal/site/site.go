@@ -1,2 +1,155 @@
 // Package site assembles the in-memory site model from albums, EXIF and variants.
 package site
+
+import (
+	"fmt"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/thaniri/photos/internal/album"
+	"github.com/thaniri/photos/internal/config"
+	"github.com/thaniri/photos/internal/meta"
+	"github.com/thaniri/photos/internal/pipeline"
+)
+
+// Photo is one published photograph.
+type Photo struct {
+	Slug, File, Title, Caption, ExifLine string
+	Taken                                time.Time
+	pipeline.Variants
+}
+
+// Album is one published album.
+type Album struct {
+	Slug, Title, Description string
+	Date                     time.Time // calendar date, UTC midnight
+	Cover                    *Photo
+	Photos                   []*Photo // by Taken ascending
+}
+
+// Site is the whole portfolio.
+type Site struct {
+	Config config.Site
+	Albums []*Album // newest Date first; tie -> Slug
+	Hero   *Photo
+}
+
+// SourcePhoto is everything Assemble needs per photo, gathered by the build command.
+type SourcePhoto struct {
+	File     string
+	Exif     meta.Exif
+	ModTime  time.Time
+	Variants pipeline.Variants
+}
+
+// Assemble builds the site model. photos is keyed by album Slug. Warnings
+// never fail the build; errors name the offending album file.
+func Assemble(cfg config.Site, files []album.File, photos map[string][]SourcePhoto, warn func(string)) (*Site, error) {
+	seen := map[string]bool{}
+	warnOnce := func(msg string) {
+		if !seen[msg] {
+			seen[msg] = true
+			warn(msg)
+		}
+	}
+	s := &Site{Config: cfg}
+	for _, f := range files {
+		a, err := assembleAlbum(cfg, f, photos[f.Slug], warnOnce)
+		if err != nil {
+			return nil, err
+		}
+		s.Albums = append(s.Albums, a)
+	}
+	sort.SliceStable(s.Albums, func(i, j int) bool {
+		a, b := s.Albums[i], s.Albums[j]
+		if !a.Date.Equal(b.Date) {
+			return a.Date.After(b.Date)
+		}
+		return a.Slug < b.Slug
+	})
+	if len(s.Albums) > 0 {
+		s.Hero = s.Albums[0].Cover
+	}
+	return s, nil
+}
+
+func assembleAlbum(cfg config.Site, f album.File, src []SourcePhoto, warn func(string)) (*Album, error) {
+	name := f.Slug + ".toml"
+	a := &Album{Slug: f.Slug, Title: f.Title, Description: f.Description}
+	if a.Title == "" {
+		a.Title = album.TitleFromFolder(f.Folder)
+	}
+	for _, sp := range src {
+		if !album.IsJPEG(sp.File) {
+			continue
+		}
+		p := &Photo{
+			Slug:     album.Slugify(strings.TrimSuffix(sp.File, filepath.Ext(sp.File))),
+			File:     sp.File,
+			Taken:    sp.Exif.Taken,
+			ExifLine: ExifLine(sp.Exif, cfg, warn),
+			Variants: sp.Variants,
+		}
+		if p.Taken.IsZero() {
+			warn(fmt.Sprintf("%s: %s has no capture date; using file modification time", name, sp.File))
+			p.Taken = sp.ModTime
+		}
+		if t, ok := f.Photos[sp.File]; ok {
+			p.Title, p.Caption = t.Title, t.Caption
+		}
+		a.Photos = append(a.Photos, p)
+	}
+	if len(a.Photos) == 0 {
+		return nil, fmt.Errorf("%s: album has no photos in folder %q", name, f.Folder)
+	}
+	sort.SliceStable(a.Photos, func(i, j int) bool {
+		p, q := a.Photos[i], a.Photos[j]
+		if !p.Taken.Equal(q.Taken) {
+			return p.Taken.Before(q.Taken)
+		}
+		return p.File < q.File
+	})
+
+	for key := range f.Photos {
+		if byFile(a, key) == nil {
+			warn(fmt.Sprintf("%s: [photos] entry %q matches no photo in the folder", name, key))
+		}
+	}
+
+	a.Cover = a.Photos[0]
+	if f.Cover != "" {
+		if a.Cover = byFile(a, f.Cover); a.Cover == nil {
+			return nil, fmt.Errorf("%s: cover %q matches no photo in the folder", name, f.Cover)
+		}
+	}
+
+	switch {
+	case !f.Date.IsZero():
+		a.Date = calendarDate(f.Date)
+	default:
+		if d, ok := album.FolderDate(f.Folder); ok {
+			a.Date = calendarDate(d)
+		} else {
+			a.Date = calendarDate(a.Photos[len(a.Photos)-1].Taken)
+		}
+	}
+	return a, nil
+}
+
+func byFile(a *Album, file string) *Photo {
+	for _, p := range a.Photos {
+		if p.File == file {
+			return p
+		}
+	}
+	return nil
+}
+
+// calendarDate keeps t's wall-clock year, month and day at UTC midnight so
+// folder dates (UTC), TOML dates (local) and EXIF times compare consistently.
+func calendarDate(t time.Time) time.Time {
+	y, m, d := t.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
