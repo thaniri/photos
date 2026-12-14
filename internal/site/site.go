@@ -3,7 +3,6 @@ package site
 
 import (
 	"fmt"
-	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -109,7 +108,7 @@ func assembleAlbum(cfg config.Site, f album.File, src []SourcePhoto, warn func(s
 			continue
 		}
 		p := &Photo{
-			Slug:     album.Slugify(strings.TrimSuffix(sp.File, filepath.Ext(sp.File))),
+			Slug:     album.PhotoSlug(sp.File),
 			File:     sp.File,
 			Taken:    sp.Exif.Taken,
 			ExifLine: ExifLine(sp.Exif, cfg, warn),

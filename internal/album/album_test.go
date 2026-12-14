@@ -22,6 +22,20 @@ func TestSlugify(t *testing.T) {
 	}
 }
 
+func TestPhotoSlug(t *testing.T) {
+	cases := map[string]string{
+		"DSC_0412.jpg":      "dsc_0412",
+		"DSC 01434 (2).JPG": "dsc-01434-2",
+		"DSC01434.jpeg":     "dsc01434",
+		"_Ünï__x_.jpg":      "uni__x",
+	}
+	for in, want := range cases {
+		if got := PhotoSlug(in); got != want {
+			t.Errorf("PhotoSlug(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestFolderDate(t *testing.T) {
 	d, ok := FolderDate("Nelson 2026-10-02")
 	if !ok || !d.Equal(time.Date(2026, 10, 2, 0, 0, 0, 0, time.UTC)) {

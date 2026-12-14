@@ -63,13 +63,29 @@ var nonSlug = regexp.MustCompile(`[^a-z0-9]+`)
 
 // Slugify lowercases, folds accents to ASCII and joins alphanumeric runs with "-".
 func Slugify(s string) string {
+	return strings.Trim(nonSlug.ReplaceAllString(fold(s), "-"), "-")
+}
+
+var nonPhotoSlug = regexp.MustCompile(`[^a-z0-9_]+`)
+
+// PhotoSlug turns a photo file name into its URL slug: extension stripped,
+// lowercased, accents folded, runs of anything but [a-z0-9_] joined with "-",
+// and "-" / "_" trimmed from the ends. Underscores survive (DSC_0412.jpg ->
+// dsc_0412).
+func PhotoSlug(name string) string {
+	base := strings.TrimSuffix(name, filepath.Ext(name))
+	return strings.Trim(nonPhotoSlug.ReplaceAllString(fold(base), "-"), "-_")
+}
+
+// fold lowercases s and strips combining accents.
+func fold(s string) string {
 	var b strings.Builder
 	for _, r := range norm.NFD.String(s) {
 		if !unicode.Is(unicode.Mn, r) {
 			b.WriteRune(r)
 		}
 	}
-	return strings.Trim(nonSlug.ReplaceAllString(strings.ToLower(b.String()), "-"), "-")
+	return strings.ToLower(b.String())
 }
 
 var trailingDate = regexp.MustCompile(`\s*(\d{4}-\d{2}-\d{2})$`)

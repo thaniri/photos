@@ -179,6 +179,14 @@ func TestPhotoSlugOddName(t *testing.T) {
 	}
 }
 
+func TestPhotoSlugKeepsUnderscore(t *testing.T) {
+	photos := map[string][]SourcePhoto{"a": {sp("DSC_0412.jpg", day(2020, 1, 1))}}
+	s, _ := assemble(t, []album.File{{Slug: "a", Folder: "x"}}, photos)
+	if got := s.Albums[0].Photos[0].Slug; got != "dsc_0412" {
+		t.Errorf("slug = %q, want dsc_0412", got)
+	}
+}
+
 func TestHero(t *testing.T) {
 	photos := map[string][]SourcePhoto{
 		"nelson": {sp("DSC01433.jpg", day(2018, 1, 1)), sp("DSC01434.jpg", day(2018, 1, 2))},
