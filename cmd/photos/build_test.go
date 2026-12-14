@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/thaniri/photos/internal/render"
 	"github.com/thaniri/photos/internal/testutil"
 )
 
@@ -51,8 +52,11 @@ func quote(s string) string { return `"` + strings.ReplaceAll(s, `\`, `\\`) + `"
 
 func TestBuildEndToEnd(t *testing.T) {
 	cfgPath, albumsDir, out, sources := buildFixture(t)
-	// Debris from an interrupted earlier run must be pruned.
+	// Debris from an interrupted earlier (marked) build must be pruned.
 	if err := os.MkdirAll(filepath.Join(out, "img"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(out, render.Marker), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(out, "img", "dead-full.jpg.part"), []byte("x"), 0o644); err != nil {
@@ -144,4 +148,68 @@ func TestBuildMissingFolderNamesAlbumFile(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "ghost.toml") {
 		t.Fatalf("err = %v, want error naming ghost.toml", err)
 	}
+}
+
+func TestBuildRefusesUnmarkedOutDir(t *testing.T) {
+	cfgPath, albumsDir, _, _ := buildFixture(t)
+	out := t.TempDir()
+	precious := filepath.Join(out, "precious.txt")
+	if err := os.WriteFile(precious, []byte("keep me"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := runBuild(cfgPath, albumsDir, out, &bytes.Buffer{}, &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), render.Marker) {
+		t.Fatalf("err = %v, want refusal mentioning %s", err, render.Marker)
+	}
+	entries, _ := os.ReadDir(out)
+	if len(entries) != 1 || entries[0].Name() != "precious.txt" {
+		t.Errorf("out dir changed: %v", entries)
+	}
+}
+
+func TestBuildRefusesProtectedOutDir(t *testing.T) {
+	cfgPath, albumsDir, _, sources := buildFixture(t)
+	srcRoot := filepath.Dir(filepath.Dir(sources[0]))
+	root := filepath.Dir(srcRoot)
+	// Mark the candidates inside the fixture so only the path rules can
+	// refuse them; the marker check never says "refusing".
+	for _, d := range []string{albumsDir, srcRoot, filepath.Join(srcRoot, "Trip 2026-10-02"), root} {
+		if err := os.WriteFile(filepath.Join(d, render.Marker), nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, out := range map[string]string{
+		"albums dir":       albumsDir,
+		"source":           srcRoot,
+		"inside source":    filepath.Join(srcRoot, "Trip 2026-10-02"),
+		"new under source": filepath.Join(srcRoot, "public"),
+		"config dir":       filepath.Dir(cfgPath),
+		"ancestor":         filepath.Dir(root),
+		"root":             "/",
+		"home":             os.Getenv("HOME"),
+		"cwd":              ".",
+	} {
+		before := snapshot(t, root)
+		err := runBuild(cfgPath, albumsDir, out, &bytes.Buffer{}, &bytes.Buffer{})
+		if err == nil || !strings.Contains(err.Error(), "refusing") {
+			t.Errorf("%s (%s): err = %v, want refusal", name, out, err)
+		}
+		if after := snapshot(t, root); after != before {
+			t.Errorf("%s: fixture tree changed:\n%s\n---\n%s", name, before, after)
+		}
+	}
+}
+
+// snapshot lists every path under root.
+func snapshot(t *testing.T, root string) string {
+	t.Helper()
+	var b strings.Builder
+	err := filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		b.WriteString(p + "\n")
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b.String()
 }

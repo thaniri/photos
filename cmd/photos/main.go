@@ -83,6 +83,13 @@ func runBuild(cfgPath, albumsDir, outDir string, stdout, stderr io.Writer) error
 	if len(files) == 0 {
 		return fmt.Errorf("%s: no album files (*.toml); run photos new-album first", albumsDir)
 	}
+	// Guard the output dir before anything is written or deleted.
+	if err := checkOutDir(outDir, cfgPath, albumsDir, cfg.Source); err != nil {
+		return err
+	}
+	if err := render.Prepare(outDir); err != nil {
+		return err
+	}
 
 	// Collect every source JPEG so EXIF is read with a single exiftool call.
 	type source struct {

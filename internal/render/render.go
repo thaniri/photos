@@ -17,6 +17,9 @@ import (
 	"github.com/thaniri/photos/web"
 )
 
+// Marker is the file that marks a directory as photos build output.
+const Marker = ".photos-output"
+
 // page is the data every full HTML page is rendered with.
 type page struct {
 	Site    *site.Site
@@ -108,12 +111,16 @@ func parse() (*templates, error) {
 	return &t, nil
 }
 
-// Write renders s into outDir. It first removes everything in outDir except
-// img/, so pages of removed albums and photos disappear.
+// Write renders s into outDir. It refuses an unmarked non-empty outDir (see
+// Prepare), then removes everything in it except img/ and Marker, so pages of
+// removed albums and photos disappear.
 func Write(outDir string, s *site.Site) error {
 	t, err := parse()
 	if err != nil {
 		return fmt.Errorf("templates: %w", err)
+	}
+	if err := Prepare(outDir); err != nil {
+		return err
 	}
 	if err := clean(outDir); err != nil {
 		return err
@@ -184,17 +191,34 @@ func views(s *site.Site) (albums []*albumView, hero *photoView) {
 	return albums, hero
 }
 
-// clean removes every entry of outDir except img/, creating outDir if needed.
-func clean(outDir string) error {
-	if err := os.MkdirAll(outDir, 0o755); err != nil {
-		return err
+// Prepare makes outDir safe to write and clean: a missing or empty dir is
+// created and marked with Marker; a non-empty dir without Marker is refused,
+// so a mistyped -out never deletes someone's files.
+func Prepare(outDir string) error {
+	entries, err := os.ReadDir(outDir)
+	switch {
+	case os.IsNotExist(err):
+		if err := os.MkdirAll(outDir, 0o755); err != nil {
+			return err
+		}
+	case err != nil:
+		return fmt.Errorf("output directory: %w", err)
+	case len(entries) > 0:
+		if _, err := os.Stat(filepath.Join(outDir, Marker)); err != nil {
+			return fmt.Errorf("output directory %s is not empty and has no %s file, so it was not made by photos build; pick another -out or empty it", outDir, Marker)
+		}
 	}
+	return os.WriteFile(filepath.Join(outDir, Marker), nil, 0o644)
+}
+
+// clean removes every entry of a prepared outDir except img/ and Marker.
+func clean(outDir string) error {
 	entries, err := os.ReadDir(outDir)
 	if err != nil {
 		return err
 	}
 	for _, e := range entries {
-		if e.Name() == "img" && e.IsDir() {
+		if (e.Name() == "img" && e.IsDir()) || e.Name() == Marker {
 			continue
 		}
 		if err := os.RemoveAll(filepath.Join(outDir, e.Name())); err != nil {

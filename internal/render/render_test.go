@@ -81,9 +81,12 @@ func mustNotContain(t *testing.T, name, s string, subs ...string) {
 
 func TestWriteFileTree(t *testing.T) {
 	out := t.TempDir()
-	for _, f := range []string{"old.html", "album/gone/index.html", "img/keep.jpg"} {
+	// A previous build's output: marked, with stale pages and an image.
+	for _, f := range []string{Marker, "old.html", "album/gone/index.html", "img/keep.jpg"} {
 		p := filepath.Join(out, f)
-		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
 		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -98,7 +101,7 @@ func TestWriteFileTree(t *testing.T) {
 		"album/a/p2/index.html", "album/a/p2/overlay.html",
 		"album/a/p3/index.html", "album/a/p3/overlay.html",
 		"album/b/q1/index.html", "album/b/q1/overlay.html",
-		"img/keep.jpg",
+		"img/keep.jpg", Marker,
 	}
 	for _, f := range want {
 		if _, err := os.Stat(filepath.Join(out, f)); err != nil {
@@ -212,4 +215,40 @@ func TestNotFoundPage(t *testing.T) {
 func TestFontStack(t *testing.T) {
 	out := write(t)
 	mustContain(t, "site.css", read(t, out, "static/site.css"), fontStack)
+}
+
+func TestWriteRefusesUnmarkedDir(t *testing.T) {
+	out := t.TempDir()
+	precious := filepath.Join(out, "precious.txt")
+	if err := os.WriteFile(precious, []byte("keep me"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := Write(out, testSite())
+	if err == nil || !strings.Contains(err.Error(), Marker) {
+		t.Fatalf("err = %v, want refusal mentioning %s", err, Marker)
+	}
+	if _, err := os.Stat(precious); err != nil {
+		t.Errorf("precious.txt was touched: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(out, "index.html")); !os.IsNotExist(err) {
+		t.Errorf("Write wrote into an unmarked dir (err=%v)", err)
+	}
+}
+
+func TestWriteFreshDirGetsMarker(t *testing.T) {
+	for name, out := range map[string]string{
+		"missing": filepath.Join(t.TempDir(), "public"),
+		"empty":   t.TempDir(),
+	} {
+		if err := Write(out, testSite()); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if _, err := os.Stat(filepath.Join(out, Marker)); err != nil {
+			t.Errorf("%s: no marker: %v", name, err)
+		}
+		// A second Write into the now-marked dir succeeds.
+		if err := Write(out, testSite()); err != nil {
+			t.Errorf("%s: rewrite: %v", name, err)
+		}
+	}
 }
