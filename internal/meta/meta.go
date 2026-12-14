@@ -65,7 +65,7 @@ func Read(paths []string) (map[string]Exif, error) {
 	args := []string{"-json", "-n", "-q",
 		"-Make", "-Model", "-LensModel", "-FocalLength", "-FNumber",
 		"-ExposureTime", "-ISO", "-DateTimeOriginal", "-Orientation",
-		"-ImageWidth", "-ImageHeight", "-SourceFile"}
+		"-ImageWidth", "-ImageHeight", "-Error", "-SourceFile"}
 	args = append(args, paths...)
 	data, err := run(args, paths...)
 	if err != nil {
@@ -79,7 +79,14 @@ func Read(paths []string) (map[string]Exif, error) {
 	}
 	for _, r := range recs {
 		src, _ := r["SourceFile"].(string)
-		out[src] = parse(r)
+		if msg := str(r["Error"]); msg != "" {
+			return nil, fmt.Errorf("exiftool %s: %s", src, msg)
+		}
+		e := parse(r)
+		if e.Width == 0 || e.Height == 0 {
+			return nil, fmt.Errorf("exiftool %s: no image dimensions (not a valid image?)", src)
+		}
+		out[src] = e
 	}
 	for _, p := range paths {
 		if _, ok := out[p]; !ok {

@@ -1,6 +1,7 @@
 package meta
 
 import (
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -188,5 +189,16 @@ func TestReadNumericLookingStrings(t *testing.T) {
 	}
 	if e := got[p]; e.Make != "1" || e.Model != "100" || e.LensModel != "50" {
 		t.Errorf("got %q %q %q, want 1 100 50", e.Make, e.Model, e.LensModel)
+	}
+}
+
+func TestReadNonImageErrors(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "x.jpg")
+	if err := os.WriteFile(p, []byte("not an image"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := Read([]string{p})
+	if err == nil || !strings.Contains(err.Error(), p) {
+		t.Errorf("err = %v, want it to name %s", err, p)
 	}
 }
