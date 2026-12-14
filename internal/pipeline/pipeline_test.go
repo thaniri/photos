@@ -203,3 +203,30 @@ func TestPruneMissingImgDir(t *testing.T) {
 		t.Errorf("got %d, %v", n, err)
 	}
 }
+
+func TestMetadataFailureLeavesNoFinalFiles(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "a.jpg")
+	testutil.WriteJPEG(t, src, 3000, 2000)
+	ex := readEx(t, src)
+	out := filepath.Join(dir, "public")
+
+	orig := copyCamera
+	copyCamera = func(src, dst string) error { return os.ErrPermission }
+	_, err := Process(src, ex, out)
+	copyCamera = orig
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	finals, _ := filepath.Glob(filepath.Join(out, "img", "*-*.jpg"))
+	if len(finals) != 0 {
+		t.Fatalf("final-named files left after failure: %v", finals)
+	}
+
+	// The next run regenerates everything, with metadata applied.
+	v, err := Process(src, ex, out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkVariant(t, out, v.Full, 2560, 1707)
+}

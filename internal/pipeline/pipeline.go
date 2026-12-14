@@ -15,6 +15,12 @@ import (
 	"github.com/thaniri/photos/internal/meta"
 )
 
+// copyCamera and copyICC are variables so tests can inject failures.
+var (
+	copyCamera = meta.CopyCamera
+	copyICC    = meta.CopyICC
+)
+
 // Version is mixed into every hash; bump it to invalidate all cached variants.
 const Version = "1"
 
@@ -97,23 +103,39 @@ func generate(srcPath string, ex meta.Exif, paths map[string]string) (map[string
 		return nil, fmt.Errorf("%s: decode: %w", srcPath, err)
 	}
 	img = imaging.Orient(img, ex.Orientation)
+	// Encode and tag every variant under a temporary name, and only rename
+	// them into place once all succeeded, so a final-named file always has
+	// its metadata and a partial run is a cache miss.
 	dims := map[string][2]int{}
+	parts := map[string]string{}
+	defer func() {
+		for _, p := range parts {
+			os.Remove(p)
+		}
+	}()
 	for size, long := range Sizes {
 		out := imaging.Resize(img, long)
-		if err := imaging.EncodeJPEG(paths[size], out); err != nil {
+		part := paths[size] + ".part"
+		parts[size] = part
+		if err := imaging.EncodeJPEG(part, out); err != nil {
 			return nil, fmt.Errorf("%s: encode %s: %w", srcPath, size, err)
 		}
 		if size == "thumb" {
-			err = meta.CopyICC(srcPath, paths[size])
+			err = copyICC(srcPath, part)
 		} else {
-			err = meta.CopyCamera(srcPath, paths[size])
+			err = copyCamera(srcPath, part)
 		}
 		if err != nil {
-			os.Remove(paths[size])
 			return nil, fmt.Errorf("%s: metadata %s: %w", srcPath, size, err)
 		}
 		b := out.Bounds()
 		dims[size] = [2]int{b.Dx(), b.Dy()}
+	}
+	for size, part := range parts {
+		if err := os.Rename(part, paths[size]); err != nil {
+			return nil, fmt.Errorf("%s: %w", srcPath, err)
+		}
+		delete(parts, size)
 	}
 	return dims, nil
 }
