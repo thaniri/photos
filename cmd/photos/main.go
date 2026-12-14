@@ -35,19 +35,28 @@ var commands = map[string]func(args []string) error{
 }
 
 func main() {
-	if len(os.Args) < 2 {
-		fmt.Fprint(os.Stderr, usage)
-		os.Exit(2)
+	os.Exit(dispatch(os.Args[1:], os.Stderr))
+}
+
+// dispatch runs the subcommand named by args[0] and returns the exit code.
+func dispatch(args []string, stderr io.Writer) int {
+	if len(args) < 1 {
+		fmt.Fprint(stderr, usage)
+		return 2
 	}
-	run, ok := commands[os.Args[1]]
+	run, ok := commands[args[0]]
 	if !ok {
-		fmt.Fprintf(os.Stderr, "photos: unknown command %q\n\n%s", os.Args[1], usage)
-		os.Exit(2)
+		fmt.Fprintf(stderr, "photos: unknown command %q\n\n%s", args[0], usage)
+		return 2
 	}
-	if err := run(os.Args[2:]); err != nil {
-		fmt.Fprintf(os.Stderr, "photos %s: %v\n", os.Args[1], err)
-		os.Exit(1)
+	if err := run(args[1:]); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0 // the flag set already printed its usage
+		}
+		fmt.Fprintf(stderr, "photos %s: %v\n", args[0], err)
+		return 1
 	}
+	return 0
 }
 
 func buildCmd(args []string) error {
