@@ -1,0 +1,234 @@
+// Package render writes the site's HTML pages and static assets.
+package render
+
+import (
+	"bytes"
+	"fmt"
+	"html/template"
+	"io/fs"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/thaniri/photos/internal/site"
+	"github.com/thaniri/photos/web"
+)
+
+// page is the data every full HTML page is rendered with.
+type page struct {
+	Site    *site.Site
+	Title   string
+	Year    int
+	Hero    *photoView   // index
+	Albums  []*albumView // index
+	Album   *albumView   // album and permalink pages
+	Overlay *photoView   // permalink pages: the overlay rendered open
+}
+
+type albumView struct {
+	*site.Album
+	URL    string
+	Photos []*photoView
+	Cover  *photoView
+}
+
+type photoView struct {
+	*site.Photo
+	Album      *albumView
+	URL        string // permalink
+	Alt        string
+	Prev, Next *photoView
+}
+
+// Srcset lists the mobile and full variants with their real widths.
+func (p *photoView) Srcset() template.Srcset {
+	return template.Srcset(fmt.Sprintf("%s %dw, %s %dw", p.Mobile.URL, p.Mobile.W, p.Full.URL, p.Full.W))
+}
+
+// AR is the photo's aspect ratio (width / height) to 4 decimals.
+func (p *photoView) AR() string {
+	return fmt.Sprintf("%.4f", float64(p.Full.W)/float64(p.Full.H))
+}
+
+// Preload is the space-separated mobile URLs of the neighbouring photos.
+func (p *photoView) Preload() string {
+	var urls []string
+	for _, n := range []*photoView{p.Prev, p.Next} {
+		if n != nil {
+			urls = append(urls, n.Mobile.URL)
+		}
+	}
+	return strings.Join(urls, " ")
+}
+
+var funcs = template.FuncMap{
+	"upper": strings.ToUpper,
+	"host": func(u string) string {
+		if p, err := url.Parse(u); err == nil && p.Host != "" {
+			return p.Host
+		}
+		return u
+	},
+	"count": func(n int) string {
+		if n == 1 {
+			return "1 photo"
+		}
+		return fmt.Sprintf("%d photos", n)
+	},
+}
+
+type templates struct{ index, album, notFound, overlay *template.Template }
+
+func parse() (*templates, error) {
+	base, err := template.New("").Funcs(funcs).ParseFS(web.FS, "templates/layout.html", "templates/overlay.html")
+	if err != nil {
+		return nil, err
+	}
+	pageSet := func(file string) (*template.Template, error) {
+		t, err := base.Clone()
+		if err != nil {
+			return nil, err
+		}
+		return t.ParseFS(web.FS, "templates/"+file)
+	}
+	var t templates
+	if t.index, err = pageSet("index.html"); err != nil {
+		return nil, err
+	}
+	if t.album, err = pageSet("album.html"); err != nil {
+		return nil, err
+	}
+	if t.notFound, err = pageSet("404.html"); err != nil {
+		return nil, err
+	}
+	t.overlay = base
+	return &t, nil
+}
+
+// Write renders s into outDir. It first removes everything in outDir except
+// img/, so pages of removed albums and photos disappear.
+func Write(outDir string, s *site.Site) error {
+	t, err := parse()
+	if err != nil {
+		return fmt.Errorf("templates: %w", err)
+	}
+	if err := clean(outDir); err != nil {
+		return err
+	}
+	if err := copyStatic(outDir); err != nil {
+		return err
+	}
+
+	albums, hero := views(s)
+	year := time.Now().Year()
+	title := s.Config.Title
+	suffix := " — " + title
+
+	if err := writeTemplate(outDir, "index.html", t.index, "layout",
+		page{Site: s, Title: title, Year: year, Hero: hero, Albums: albums}); err != nil {
+		return err
+	}
+	if err := writeTemplate(outDir, "404.html", t.notFound, "layout",
+		page{Site: s, Title: "Not found" + suffix, Year: year}); err != nil {
+		return err
+	}
+	for _, a := range albums {
+		dir := path.Join("album", a.Slug)
+		p := page{Site: s, Title: a.Title + suffix, Year: year, Album: a}
+		if err := writeTemplate(outDir, path.Join(dir, "index.html"), t.album, "layout", p); err != nil {
+			return err
+		}
+		for _, ph := range a.Photos {
+			p.Overlay = ph
+			if err := writeTemplate(outDir, path.Join(dir, ph.Slug, "index.html"), t.album, "layout", p); err != nil {
+				return err
+			}
+			if err := writeTemplate(outDir, path.Join(dir, ph.Slug, "overlay.html"), t.overlay, "overlay", ph); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// views wraps the site model with URLs, alt text and neighbours.
+func views(s *site.Site) (albums []*albumView, hero *photoView) {
+	for _, a := range s.Albums {
+		av := &albumView{Album: a, URL: "/album/" + a.Slug + "/"}
+		for i, p := range a.Photos {
+			alt := p.Title
+			if alt == "" {
+				alt = fmt.Sprintf("%s photo %d", a.Title, i+1)
+			}
+			pv := &photoView{Photo: p, Album: av, URL: av.URL + p.Slug + "/", Alt: alt}
+			if i > 0 {
+				pv.Prev = av.Photos[i-1]
+				av.Photos[i-1].Next = pv
+			}
+			av.Photos = append(av.Photos, pv)
+			if p == a.Cover {
+				av.Cover = pv
+			}
+			if p == s.Hero {
+				hero = pv
+			}
+		}
+		if av.Cover == nil && len(av.Photos) > 0 {
+			av.Cover = av.Photos[0]
+		}
+		albums = append(albums, av)
+	}
+	return albums, hero
+}
+
+// clean removes every entry of outDir except img/, creating outDir if needed.
+func clean(outDir string) error {
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(outDir)
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if e.Name() == "img" && e.IsDir() {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(outDir, e.Name())); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func copyStatic(outDir string) error {
+	return fs.WalkDir(web.FS, "static", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := web.FS.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		return writeFile(outDir, p, b)
+	})
+}
+
+func writeTemplate(outDir, rel string, t *template.Template, name string, data any) error {
+	var buf bytes.Buffer
+	if err := t.ExecuteTemplate(&buf, name, data); err != nil {
+		return fmt.Errorf("render %s: %w", rel, err)
+	}
+	return writeFile(outDir, rel, buf.Bytes())
+}
+
+func writeFile(outDir, rel string, b []byte) error {
+	dst := filepath.Join(outDir, filepath.FromSlash(rel))
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(dst, b, 0o644)
+}

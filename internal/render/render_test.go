@@ -1,0 +1,215 @@
+package render
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/thaniri/photos/internal/config"
+	"github.com/thaniri/photos/internal/pipeline"
+	"github.com/thaniri/photos/internal/site"
+)
+
+const fontStack = `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen-Sans, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif`
+
+func variants(name string, tw, th, mw, mh, fw, fh int) pipeline.Variants {
+	return pipeline.Variants{
+		Thumb:  pipeline.Variant{URL: "/img/" + name + "-thumb.jpg", W: tw, H: th},
+		Mobile: pipeline.Variant{URL: "/img/" + name + "-mobile.jpg", W: mw, H: mh},
+		Full:   pipeline.Variant{URL: "/img/" + name + "-full.jpg", W: fw, H: fh},
+	}
+}
+
+// testSite has album "a" (landscape, portrait, small source) and album "b".
+func testSite() *site.Site {
+	p1 := &site.Photo{Slug: "p1", File: "P1.jpg", Title: "Lake", ExifLine: "Sony α7 III · 17mm",
+		Variants: variants("p1", 600, 338, 1280, 720, 2560, 1440)}
+	p2 := &site.Photo{Slug: "p2", File: "P2.jpg", Caption: "<script>alert(1)</script>",
+		Variants: variants("p2", 338, 600, 720, 1280, 1440, 2560)}
+	p3 := &site.Photo{Slug: "p3", File: "P3.jpg",
+		Variants: variants("h", 600, 400, 1000, 667, 1000, 667)}
+	q1 := &site.Photo{Slug: "q1", File: "Q1.jpg", ExifLine: "Sony α7 III",
+		Variants: variants("q1", 600, 400, 1280, 853, 2560, 1707)}
+	a := &site.Album{Slug: "a", Title: "Nelson", Description: "Snow.",
+		Date: time.Date(2026, 10, 2, 0, 0, 0, 0, time.UTC), Cover: p1, Photos: []*site.Photo{p1, p2, p3}}
+	b := &site.Album{Slug: "b", Title: "Older",
+		Date: time.Date(2025, 1, 5, 0, 0, 0, 0, time.UTC), Cover: q1, Photos: []*site.Photo{q1}}
+	return &site.Site{
+		Config: config.Site{Title: "Marek Slabicki", BlogURL: "https://thaniri.ca"},
+		Albums: []*site.Album{a, b},
+		Hero:   p1,
+	}
+}
+
+func write(t *testing.T) string {
+	t.Helper()
+	out := t.TempDir()
+	if err := Write(out, testSite()); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func read(t *testing.T, out, rel string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join(out, rel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func mustContain(t *testing.T, name, s string, subs ...string) {
+	t.Helper()
+	for _, sub := range subs {
+		if !strings.Contains(s, sub) {
+			t.Errorf("%s: missing %q", name, sub)
+		}
+	}
+}
+
+func mustNotContain(t *testing.T, name, s string, subs ...string) {
+	t.Helper()
+	for _, sub := range subs {
+		if strings.Contains(s, sub) {
+			t.Errorf("%s: unexpectedly contains %q", name, sub)
+		}
+	}
+}
+
+func TestWriteFileTree(t *testing.T) {
+	out := t.TempDir()
+	for _, f := range []string{"old.html", "album/gone/index.html", "img/keep.jpg"} {
+		p := filepath.Join(out, f)
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := Write(out, testSite()); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"index.html", "404.html", "static/site.css",
+		"album/a/index.html", "album/b/index.html",
+		"album/a/p1/index.html", "album/a/p1/overlay.html",
+		"album/a/p2/index.html", "album/a/p2/overlay.html",
+		"album/a/p3/index.html", "album/a/p3/overlay.html",
+		"album/b/q1/index.html", "album/b/q1/overlay.html",
+		"img/keep.jpg",
+	}
+	for _, f := range want {
+		if _, err := os.Stat(filepath.Join(out, f)); err != nil {
+			t.Errorf("missing %s: %v", f, err)
+		}
+	}
+	for _, f := range []string{"old.html", "album/gone"} {
+		if _, err := os.Stat(filepath.Join(out, f)); !os.IsNotExist(err) {
+			t.Errorf("stale %s survived Write (err=%v)", f, err)
+		}
+	}
+}
+
+func TestAlbumPageCells(t *testing.T) {
+	out := write(t)
+	page := read(t, out, "album/a/index.html")
+	mustContain(t, "album page", page,
+		`href="/album/a/p1/"`, `style="--ar: 1.7778"`, `loading="lazy"`,
+		`width="600" height="338"`,
+		`style="--ar: 0.5625"`, `width="338" height="600"`, // portrait
+		`<title>Nelson — Marek Slabicki</title>`,
+		`alt="Lake"`, `alt="Nelson photo 2"`, `alt="Nelson photo 3"`,
+		`Snow.`, `3 photos`, `Oct 2026`,
+	)
+}
+
+func TestSrcsetMatchesVariantWidths(t *testing.T) {
+	out := write(t)
+	frag := read(t, out, "album/a/p3/overlay.html")
+	mustContain(t, "p3 overlay", frag,
+		`srcset="/img/h-mobile.jpg 1000w, /img/h-full.jpg 1000w"`,
+		`src="/img/h-mobile.jpg"`, `width="1000" height="667"`, `sizes="100vw"`)
+}
+
+func TestPermalinkHasOverlayOpen(t *testing.T) {
+	out := write(t)
+	page := read(t, out, "album/a/p1/index.html")
+	mustContain(t, "permalink", page,
+		`href="/album/a/p2/"`, `class="grid"`, `<title>Nelson — Marek Slabicki</title>`)
+	i := strings.Index(page, `id="overlay"`)
+	if i < 0 {
+		t.Fatal("permalink: no #overlay")
+	}
+	if !strings.Contains(page[i:], `class="overlay"`) {
+		t.Error(`permalink: class="overlay" not inside #overlay`)
+	}
+	// The plain album page has an empty overlay container.
+	album := read(t, out, "album/a/index.html")
+	mustContain(t, "album page", album, `<div id="overlay"></div>`)
+	mustNotContain(t, "album page", album, `class="overlay"`)
+}
+
+func TestOverlayFragmentPrevNext(t *testing.T) {
+	out := write(t)
+	first := read(t, out, "album/a/p1/overlay.html")
+	mid := read(t, out, "album/a/p2/overlay.html")
+	last := read(t, out, "album/a/p3/overlay.html")
+	only := read(t, out, "album/b/q1/overlay.html")
+
+	mustContain(t, "first", first, `class="next" href="/album/a/p2/"`, `data-album="/album/a/"`,
+		`data-preload="/img/p2-mobile.jpg"`, `<a class="close" href="/album/a/"`, "✕")
+	mustNotContain(t, "first", first, `class="prev"`, "<html")
+	mustContain(t, "mid", mid, `class="prev" href="/album/a/p1/"`, `class="next" href="/album/a/p3/"`,
+		`data-preload="/img/p1-mobile.jpg /img/h-mobile.jpg"`)
+	mustContain(t, "last", last, `class="prev" href="/album/a/p2/"`)
+	mustNotContain(t, "last", last, `class="next"`)
+	mustNotContain(t, "only", only, `class="prev"`, `class="next"`)
+	mustContain(t, "only", only, `data-preload=""`)
+}
+
+func TestOverlayOmitsEmptyText(t *testing.T) {
+	out := write(t)
+	// p3 has no title, caption or exif line: no empty text elements.
+	frag := read(t, out, "album/a/p3/overlay.html")
+	mustNotContain(t, "p3 overlay", frag, "<figcaption", `class="caption"`, `class="exif"`, `class="title"`)
+	// q1 has an exif line only.
+	frag = read(t, out, "album/b/q1/overlay.html")
+	mustContain(t, "q1 overlay", frag, `<p class="exif">Sony α7 III</p>`)
+	mustNotContain(t, "q1 overlay", frag, `class="caption"`, `class="title"`)
+}
+
+func TestCaptionEscaped(t *testing.T) {
+	out := write(t)
+	frag := read(t, out, "album/a/p2/overlay.html")
+	mustContain(t, "p2 overlay", frag, "&lt;script&gt;")
+	mustNotContain(t, "p2 overlay", frag, "<script>")
+}
+
+func TestIndexPage(t *testing.T) {
+	out := write(t)
+	page := read(t, out, "index.html")
+	mustContain(t, "index", page,
+		`<html lang="en">`, `<body hx-boost="true">`, `<title>Marek Slabicki</title>`,
+		`MAREK SLABICKI`, `href="https://thaniri.ca"`,
+		`loading="eager"`, `fetchpriority="high"`,
+		`srcset="/img/p1-mobile.jpg 1280w, /img/p1-full.jpg 2560w"`,
+		`href="/album/a/"`, `href="/album/b/"`, `3 photos`, `1 photo<`, `Oct 2026`, `Jan 2025`,
+		`/img/q1-thumb.jpg`, `<div id="overlay"></div>`, "© ",
+	)
+	// Albums appear in model order (newest first).
+	if strings.Index(page, `href="/album/a/"`) > strings.Index(page, `href="/album/b/"`) {
+		t.Error("index: album order not preserved")
+	}
+}
+
+func TestNotFoundPage(t *testing.T) {
+	out := write(t)
+	mustContain(t, "404", read(t, out, "404.html"), `<html lang="en">`, `href="/"`)
+}
+
+func TestFontStack(t *testing.T) {
+	out := write(t)
+	mustContain(t, "site.css", read(t, out, "static/site.css"), fontStack)
+}
