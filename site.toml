@@ -1,0 +1,11 @@
+source   = "~/Pictures/Adobe Lightroom"
+title    = "Marek Slabicki"
+base_url = "https://photos.thaniri.ca"
+blog_url = "https://thaniri.ca"
+hero     = ""
+
+[cameras]
+"SONY ILCE-7M3" = "Sony α7 III"
+
+[lenses]
+"E 17-28mm F2.8-2.8" = "Tamron 17-28mm f/2.8"
