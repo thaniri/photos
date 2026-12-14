@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/thaniri/photos/internal/album"
@@ -240,8 +241,29 @@ func runNewAlbum(args []string) error {
 	if fs.NArg() != 1 {
 		return errors.New("usage: photos new-album [-config site.toml] [-albums albums] <folder>")
 	}
-	folder := fs.Arg(0)
-	site, err := config.Load(*configPath)
+	return newAlbum(*configPath, *albumsDir, fs.Arg(0), os.Stdout)
+}
+
+// cleanFolder normalizes a folder argument and rejects anything that could
+// point outside the source directory.
+func cleanFolder(arg string) (string, error) {
+	if filepath.IsAbs(arg) || strings.HasPrefix(arg, "/") {
+		return "", fmt.Errorf("folder %q must be relative to the source directory, not absolute", arg)
+	}
+	for _, seg := range strings.FieldsFunc(arg, func(r rune) bool { return r == '/' || r == filepath.Separator }) {
+		if seg == ".." {
+			return "", fmt.Errorf("folder %q must not contain \"..\" segments", arg)
+		}
+	}
+	return filepath.Clean(arg), nil
+}
+
+func newAlbum(configPath, albumsDir, arg string, stdout io.Writer) error {
+	folder, err := cleanFolder(arg)
+	if err != nil {
+		return err
+	}
+	site, err := config.Load(configPath)
 	if err != nil {
 		return err
 	}
@@ -263,14 +285,14 @@ func runNewAlbum(args []string) error {
 	if slug == "" {
 		return fmt.Errorf("folder name %q has no usable characters for a slug", folder)
 	}
-	if err := os.MkdirAll(*albumsDir, 0o755); err != nil {
+	if err := os.MkdirAll(albumsDir, 0o755); err != nil {
 		return err
 	}
-	path := filepath.Join(*albumsDir, slug+".toml")
+	path := filepath.Join(albumsDir, slug+".toml")
 	added, err := album.Upsert(path, folder, names)
 	if err != nil {
 		return err
 	}
-	fmt.Printf("%s: %d photos added\n", filepath.ToSlash(filepath.Join(filepath.Base(*albumsDir), slug+".toml")), added)
+	fmt.Fprintf(stdout, "%s: %d photos added\n", filepath.ToSlash(filepath.Join(filepath.Base(albumsDir), slug+".toml")), added)
 	return nil
 }
