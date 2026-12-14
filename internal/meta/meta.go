@@ -72,7 +72,9 @@ func Read(paths []string) (map[string]Exif, error) {
 		return nil, err
 	}
 	var recs []map[string]any
-	if err := json.Unmarshal(data, &recs); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber() // keep numeric-looking strings (Model=100) verbatim
+	if err := dec.Decode(&recs); err != nil {
 		return nil, fmt.Errorf("exiftool %s: parse output: %w", strings.Join(paths, ", "), err)
 	}
 	for _, r := range recs {
@@ -112,13 +114,21 @@ func parse(r map[string]any) Exif {
 }
 
 func str(v any) string {
-	s, _ := v.(string)
-	return s
+	switch x := v.(type) {
+	case string:
+		return x
+	case json.Number:
+		return x.String()
+	}
+	return ""
 }
 
 func num(v any) float64 {
-	f, _ := v.(float64)
-	return f
+	if n, ok := v.(json.Number); ok {
+		f, _ := n.Float64()
+		return f
+	}
+	return 0
 }
 
 // CopyCamera copies the whitelisted camera EXIF, Camera Raw settings and ICC

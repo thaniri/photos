@@ -177,3 +177,16 @@ func TestCopyErrorsNameFile(t *testing.T) {
 		}
 	}
 }
+
+func TestReadNumericLookingStrings(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "n.jpg")
+	testutil.WriteJPEG(t, p, 10, 10)
+	testutil.Exiftool(t, "-overwrite_original", "-EXIF:Make=1", "-EXIF:Model=100", "-EXIF:LensModel=50", p)
+	got, err := Read([]string{p})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := got[p]; e.Make != "1" || e.Model != "100" || e.LensModel != "50" {
+		t.Errorf("got %q %q %q, want 1 100 50", e.Make, e.Model, e.LensModel)
+	}
+}
