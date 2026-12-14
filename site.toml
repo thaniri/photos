@@ -2,7 +2,7 @@ source   = "~/Pictures/Adobe Lightroom"
 title    = "Marek Slabicki"
 base_url = "https://photos.thaniri.ca"
 blog_url = "https://thaniri.ca"
-hero     = ""
+hero     = "nelson-2026-10-02/DSC01485.jpg"
 
 [cameras]
 "SONY ILCE-7M3" = "Sony α7 III"
