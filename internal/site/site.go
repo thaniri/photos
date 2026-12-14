@@ -15,8 +15,8 @@ import (
 
 // Photo is one published photograph.
 type Photo struct {
-	Slug, File, Title, Caption, ExifLine string
-	Taken                                time.Time
+	Slug, File, Title, Caption, Alt, ExifLine string
+	Taken                                     time.Time
 	pipeline.Variants
 }
 
@@ -122,7 +122,7 @@ func assembleAlbum(cfg config.Site, f album.File, src []SourcePhoto, warn func(s
 			p.Taken = sp.ModTime
 		}
 		if t, ok := f.Photos[sp.File]; ok {
-			p.Title, p.Caption = t.Title, t.Caption
+			p.Title, p.Caption, p.Alt = t.Title, t.Caption, t.Alt
 		}
 		a.Photos = append(a.Photos, p)
 	}
@@ -143,6 +143,21 @@ func assembleAlbum(cfg config.Site, f album.File, src []SourcePhoto, warn func(s
 			return nil, fmt.Errorf("%s: %s and %s both become slug %q; rename one", name, other, p.File, p.Slug)
 		}
 		slugs[p.Slug] = p.File
+	}
+
+	var noAlt []string
+	for _, p := range a.Photos {
+		if p.Alt == "" {
+			noAlt = append(noAlt, p.File)
+		}
+	}
+	if len(noAlt) > 0 {
+		what := fmt.Sprintf("%d photos have", len(noAlt))
+		if len(noAlt) == 1 {
+			what = "1 photo has"
+		}
+		warn(fmt.Sprintf("%s: %s no alt text (screen readers get a generic description): %s",
+			name, what, strings.Join(noAlt, ", ")))
 	}
 
 	for key := range f.Photos {

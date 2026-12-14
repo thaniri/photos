@@ -22,6 +22,18 @@ type warnings []string
 
 func (w *warnings) add(s string) { *w = append(*w, s) }
 
+// except drops warnings containing sub, so a test can count only the
+// warnings it is about.
+func (w warnings) except(sub string) warnings {
+	var out warnings
+	for _, s := range w {
+		if !strings.Contains(s, sub) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 func assemble(t *testing.T, files []album.File, photos map[string][]SourcePhoto) (*Site, warnings) {
 	t.Helper()
 	var w warnings
@@ -62,6 +74,7 @@ func TestPhotoOrderByTaken(t *testing.T) {
 	if got != "a2.jpg,b.jpg,c.jpg,nodate.jpg" {
 		t.Errorf("order = %s", got)
 	}
+	w = w.except("alt text")
 	if len(w) != 1 || !strings.Contains(w[0], "nodate.jpg") {
 		t.Errorf("warnings = %q", w)
 	}
@@ -124,12 +137,12 @@ func TestCoverDefaultAndExplicit(t *testing.T) {
 func TestCaptionsFromAlbumFile(t *testing.T) {
 	photos := map[string][]SourcePhoto{"a": {sp("A.jpg", day(2020, 1, 1))}}
 	f := album.File{Slug: "a", Folder: "x", Photos: map[string]album.PhotoText{
-		"A.jpg":    {Title: "T", Caption: "C"},
+		"A.jpg":    {Title: "T", Caption: "C", Alt: "Al"},
 		"Gone.jpg": {Title: "orphan"},
 	}}
 	s, w := assemble(t, []album.File{f}, photos)
 	p := s.Albums[0].Photos[0]
-	if p.Title != "T" || p.Caption != "C" {
+	if p.Title != "T" || p.Caption != "C" || p.Alt != "Al" {
 		t.Errorf("photo = %+v", p)
 	}
 	if len(w) != 1 || !strings.Contains(w[0], "Gone.jpg") {
@@ -230,5 +243,33 @@ func TestWarnsWhenNoExposureFields(t *testing.T) {
 	}
 	if len(got) != 1 || !strings.Contains(got[0], "a.toml") || !strings.Contains(got[0], "bare.jpg") {
 		t.Errorf("exposure warnings = %q, want exactly one naming a.toml and bare.jpg", got)
+	}
+}
+
+func TestWarnsMissingAltOncePerAlbum(t *testing.T) {
+	photos := map[string][]SourcePhoto{"a": {
+		sp("A.jpg", day(2020, 1, 1)), sp("B.jpg", day(2020, 1, 2)), sp("C.jpg", day(2020, 1, 3)),
+	}}
+	f := album.File{Slug: "a", Folder: "x", Photos: map[string]album.PhotoText{
+		"A.jpg": {Alt: "A described photo."},
+		"B.jpg": {Title: "Has a title", Caption: "and a caption"}, // neither counts as alt text
+	}}
+	_, w := assemble(t, []album.File{f}, photos)
+	var alt warnings
+	for _, s := range w {
+		if strings.Contains(s, "alt text") {
+			alt = append(alt, s)
+		}
+	}
+	if len(alt) != 1 {
+		t.Fatalf("alt warnings = %q, want exactly one", alt)
+	}
+	for _, want := range []string{"a.toml", "2 photos", "B.jpg, C.jpg"} {
+		if !strings.Contains(alt[0], want) {
+			t.Errorf("alt warning %q missing %q", alt[0], want)
+		}
+	}
+	if strings.Contains(alt[0], "A.jpg") {
+		t.Errorf("alt warning names A.jpg, which has alt text: %q", alt[0])
 	}
 }
