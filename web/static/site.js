@@ -89,6 +89,8 @@
     var dx = e.changedTouches[0].clientX - touch.x;
     var dy = e.changedTouches[0].clientY - touch.y;
     touch = null;
+    // Pinch-zoomed in: a one-finger drag pans the photo, it is not a swipe.
+    if (window.visualViewport && window.visualViewport.scale > 1) return;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) nav(dx < 0 ? "next" : "prev");
   });
   sync();
