@@ -219,3 +219,19 @@ func snapshot(t *testing.T, root string) string {
 	}
 	return b.String()
 }
+
+func TestBuildDuplicateFolderNamesBothFiles(t *testing.T) {
+	cfgPath, albumsDir, out, _ := buildFixture(t)
+	if err := os.WriteFile(filepath.Join(albumsDir, "copy.toml"), []byte("folder = \"Trip 2026-10-02/\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := runBuild(cfgPath, albumsDir, out, &bytes.Buffer{}, &bytes.Buffer{})
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	for _, want := range []string{"copy.toml", "trip-2026-10-02.toml"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("err %q lacks %q", err, want)
+		}
+	}
+}

@@ -93,6 +93,9 @@ func runBuild(cfgPath, albumsDir, outDir string, stdout, stderr io.Writer) error
 	if len(files) == 0 {
 		return fmt.Errorf("%s: no album files (*.toml); run photos new-album first", albumsDir)
 	}
+	if err := checkDuplicateFolders(files); err != nil {
+		return err
+	}
 	// Guard the output dir before anything is written or deleted.
 	if err := checkOutDir(outDir, cfgPath, albumsDir, cfg.Source); err != nil {
 		return err
@@ -183,6 +186,21 @@ func runBuild(cfgPath, albumsDir, outDir string, stdout, stderr io.Writer) error
 	}
 	fmt.Fprintf(stdout, "built %d albums, %d photos (%d processed, %d cached, %d pruned)\n",
 		len(s.Albums), count, processed, cached, pruned)
+	return nil
+}
+
+// checkDuplicateFolders fails when two album files describe the same export
+// folder, which would publish the album twice.
+func checkDuplicateFolders(files []album.File) error {
+	seen := map[string]string{}
+	for _, f := range files {
+		key := filepath.Clean(f.Folder)
+		name := f.Slug + ".toml"
+		if other, dup := seen[key]; dup {
+			return fmt.Errorf("%s and %s both declare folder %q; keep one album file per folder", other, name, key)
+		}
+		seen[key] = name
+	}
 	return nil
 }
 
@@ -289,10 +307,21 @@ func newAlbum(configPath, albumsDir, arg string, stdout io.Writer) error {
 		return err
 	}
 	path := filepath.Join(albumsDir, slug+".toml")
+	// A renamed album file keeps owning its folder; reuse it.
+	existing, err := album.LoadDir(albumsDir)
+	if err != nil {
+		return err
+	}
+	for _, f := range existing {
+		if filepath.Clean(f.Folder) == folder {
+			path = filepath.Join(albumsDir, f.Slug+".toml")
+			break
+		}
+	}
 	added, err := album.Upsert(path, folder, names)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(stdout, "%s: %d photos added\n", filepath.ToSlash(filepath.Join(filepath.Base(albumsDir), slug+".toml")), added)
+	fmt.Fprintf(stdout, "%s: %d photos added\n", filepath.ToSlash(filepath.Join(filepath.Base(albumsDir), filepath.Base(path))), added)
 	return nil
 }

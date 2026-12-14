@@ -35,3 +35,30 @@ func TestNewAlbumRejectsEscapingFolders(t *testing.T) {
 		}
 	}
 }
+
+func TestNewAlbumReusesRenamedFile(t *testing.T) {
+	cfgPath, albumsDir, _, sources := buildFixture(t)
+	renamed := filepath.Join(albumsDir, "trip.toml")
+	if err := os.Rename(filepath.Join(albumsDir, "trip-2026-10-02.toml"), renamed); err != nil {
+		t.Fatal(err)
+	}
+	// A new export appears in the folder.
+	extra := filepath.Join(filepath.Dir(sources[0]), "D.jpg")
+	if err := os.WriteFile(extra, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := newAlbum(cfgPath, albumsDir, "Trip 2026-10-02/", &out); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(albumsDir, "trip-2026-10-02.toml")); !os.IsNotExist(err) {
+		t.Errorf("a second album file was created (stat err = %v)", err)
+	}
+	if !strings.Contains(out.String(), "trip.toml: 4 photos added") {
+		t.Errorf("output = %q, want it to name trip.toml with 4 photos added", out.String())
+	}
+	b, err := os.ReadFile(renamed)
+	if err != nil || !strings.Contains(string(b), `[photos."D.jpg"]`) {
+		t.Errorf("renamed file not updated: %v\n%s", err, b)
+	}
+}
