@@ -15,7 +15,7 @@ func TestUpsertCreates(t *testing.T) {
 		t.Fatalf("added=%d err=%v", added, err)
 	}
 	b, _ := os.ReadFile(p)
-	want := "folder = \"Nelson 2026-10-02\"\n\n[photos.\"A.jpg\"]\ntitle = \"\"\ncaption = \"\"\n\n[photos.\"B.jpg\"]\ntitle = \"\"\ncaption = \"\"\n"
+	want := "folder = \"Nelson 2026-10-02\"\n\n[photos.\"A.jpg\"]\ntitle = \"\"\ncaption = \"\"\nalt = \"\"\n\n[photos.\"B.jpg\"]\ntitle = \"\"\ncaption = \"\"\nalt = \"\"\n"
 	if string(b) != want {
 		t.Errorf("got:\n%s\nwant:\n%s", b, want)
 	}

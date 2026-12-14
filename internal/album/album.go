@@ -15,7 +15,7 @@ import (
 )
 
 // PhotoText is the hand-written text for one photo.
-type PhotoText struct{ Title, Caption string }
+type PhotoText struct{ Title, Caption, Alt string }
 
 // File is one albums/<slug>.toml.
 type File struct {

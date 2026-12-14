@@ -71,7 +71,7 @@ func TestIsJPEG(t *testing.T) {
 
 func TestLoadSetsSlugAndParsesDate(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "nelson.toml")
-	src := "folder = \"Nelson 2026-10-02\"\ndate = 2026-10-02\n\n[photos.\"DSC01434.jpg\"]\ntitle = \"Lake\"\n"
+	src := "folder = \"Nelson 2026-10-02\"\ndate = 2026-10-02\n\n[photos.\"DSC01434.jpg\"]\ntitle = \"Lake\"\nalt = \"A frozen lake below dark peaks.\"\n"
 	if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestLoadSetsSlugAndParsesDate(t *testing.T) {
 	if f.Date.Year() != 2026 || f.Date.Month() != 10 || f.Date.Day() != 2 {
 		t.Errorf("date = %v", f.Date)
 	}
-	if f.Photos["DSC01434.jpg"].Title != "Lake" {
+	if pt := f.Photos["DSC01434.jpg"]; pt.Title != "Lake" || pt.Alt != "A frozen lake below dark peaks." {
 		t.Errorf("photos = %v", f.Photos)
 	}
 }

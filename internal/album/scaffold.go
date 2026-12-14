@@ -39,7 +39,7 @@ func Upsert(path, folder string, filenames []string) (added int, err error) {
 			have.Photos = map[string]PhotoText{}
 		}
 		have.Photos[n] = PhotoText{}
-		fmt.Fprintf(&out, "\n[photos.%s]\ntitle = \"\"\ncaption = \"\"\n", tomlQuote(n))
+		fmt.Fprintf(&out, "\n[photos.%s]\ntitle = \"\"\ncaption = \"\"\nalt = \"\"\n", tomlQuote(n))
 		added++
 	}
 	if added == 0 {
