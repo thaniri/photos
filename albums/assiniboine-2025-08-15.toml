@@ -1,0 +1,30 @@
+title = "Mount Assiniboine Park, British Columbia, Canada"
+folder = "Assiniboine 2025-08-15"
+cover = "DSC00763.jpg"
+description = """
+You make the best of the weather that you get, and this trip embodied that attitude.
+
+We were lucky enough to get permits to visit Mount Assiniboine Park and were going to visit it regardless of the rain storm we knew we were going into.
+
+Not a big deal! We packed our waterproof gear and some books and relaxed in our tent while we waited for opportunities to take in the beautiful views.
+"""
+
+[photos."DSC00742.jpg"]
+title = ""
+caption = "This trip was defined by finding short windows of time where the clouds would clear."
+alt = "The remnants of the glacier beneath Mount Assiniboine betray the location of the peak hidden behind clouds."
+
+[photos."DSC00760.jpg"]
+title = ""
+caption = "The weather was terrible, but due to our permits we knew we had to leave before it could improve."
+alt = "A couple poses on a hill on a heavily cloudy day."
+
+[photos."DSC00763.jpg"]
+title = ""
+caption = "We hiked up the Nublet across from Sunburst Peak and Mount Assiniboine in rainy conditions in the hope of a short break in the clouds. We were rewarded with a few minute window where the sun shone through the clouds to reveal Sunburst Peak."
+alt = "Sunburst Peak flanked by lakes and peeking out from the clouds."
+
+[photos."DSC00772.jpg"]
+title = ""
+caption = "On our last day we had beautiful weather going out Wonder Pass back to the car."
+alt = "A massive gentle valley leading down and out of the park."
