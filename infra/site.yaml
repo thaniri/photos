@@ -11,6 +11,14 @@ Parameters:
   CertificateArn:
     Type: String
     Description: 'ARN of the us-east-1 ACM certificate (CertificateArn output of the certificate.yaml stack)'
+  BudgetAlertEmail:
+    Type: String
+    AllowedPattern: '.+@.+'
+    Description: 'Email address that receives the monthly AWS budget alerts'
+  MonthlyBudgetUSD:
+    Type: Number
+    Default: 10
+    Description: 'Monthly AWS cost (USD) above which BudgetAlertEmail is alerted'
 Resources:
   S3Bucket:
     Type: AWS::S3::Bucket
@@ -99,6 +107,35 @@ Resources:
       AliasTarget:
         DNSName: !GetAtt CDNDistribution.DomainName
         HostedZoneId: 'Z2FDTNDATAQYW2'
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    # Alerts on the whole account's cost, not just this site's: the blog shares the account.
+    # Catches runaway CloudFront or S3 traffic (bots, hotlinking) before it gets expensive.
+    Properties:
+      Budget:
+        BudgetName: !Join ['', [!Ref 'AWS::StackName', '-monthly']]
+        BudgetType: 'COST'
+        TimeUnit: 'MONTHLY'
+        BudgetLimit:
+          Amount: !Ref MonthlyBudgetUSD
+          Unit: 'USD'
+      NotificationsWithSubscribers:
+        - Notification: # Already spent 80% of the budget this month
+            NotificationType: 'ACTUAL'
+            ComparisonOperator: 'GREATER_THAN'
+            Threshold: 80
+            ThresholdType: 'PERCENTAGE'
+          Subscribers:
+            - SubscriptionType: 'EMAIL'
+              Address: !Ref BudgetAlertEmail
+        - Notification: # Forecast to go over the budget by the end of the month
+            NotificationType: 'FORECASTED'
+            ComparisonOperator: 'GREATER_THAN'
+            Threshold: 100
+            ThresholdType: 'PERCENTAGE'
+          Subscribers:
+            - SubscriptionType: 'EMAIL'
+              Address: !Ref BudgetAlertEmail
 Outputs:
   BucketName:
     Value: !Ref S3Bucket

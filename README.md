@@ -123,7 +123,7 @@ Two CloudFormation stacks, same pattern as thaniri.ca:
 | Stack | Region | Template | Creates |
 |---|---|---|---|
 | `thaniriPhotosCert` | `us-east-1` (CloudFront only accepts certificates from there) | `infra/certificate.yaml` | ACM certificate, DNS-validated |
-| `thaniriPhotos` | `ca-central-1` | `infra/site.yaml` | S3 bucket, CloudFront, Route 53 A and AAAA records |
+| `thaniriPhotos` | `ca-central-1` | `infra/site.yaml` | S3 bucket, CloudFront, Route 53 A and AAAA records, a $10/month budget alert |
 
 ```sh
 zone_id="$(aws route53 list-hosted-zones-by-name --dns-name thaniri.ca \
@@ -139,8 +139,16 @@ cert_arn="$(aws cloudformation describe-stacks --region us-east-1 \
 
 aws cloudformation deploy --region ca-central-1 --stack-name thaniriPhotos \
   --template-file infra/site.yaml \
-  --parameter-overrides HostedZoneId="$zone_id" CertificateArn="$cert_arn"
+  --parameter-overrides HostedZoneId="$zone_id" CertificateArn="$cert_arn" \
+    BudgetAlertEmail=<your email>
 ```
+
+The budget covers the whole AWS account, blog included. It emails
+`BudgetAlertEmail` when the month's spend passes 80% of $10, or is forecast to
+pass $10. Change the amount with `MonthlyBudgetUSD=<n>` in the same
+`--parameter-overrides`. On later stack updates, `aws cloudformation deploy`
+keeps the parameter values you passed before, so you only list the ones you
+change.
 
 The CloudFront distribution takes a while to create. Check the templates
 with `cfn-lint infra/*.yaml` before changing a stack.
