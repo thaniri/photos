@@ -28,3 +28,7 @@ Disallow: /
 # Everyone else. overlay.html files are page fragments, not pages.
 User-agent: *
 Disallow: /album/*/overlay.html
+{{- with .Sitemap}}
+
+Sitemap: {{.}}
+{{- end}}

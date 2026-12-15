@@ -1,6 +1,7 @@
 package render
 
 import (
+	"encoding/xml"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -473,4 +474,42 @@ func TestRobots(t *testing.T) {
 	for _, bot := range []string{"Googlebot", "Bingbot", "Applebot\n"} {
 		mustNotContain(t, "robots.txt", robots, "User-agent: "+bot)
 	}
+}
+
+func TestSitemap(t *testing.T) {
+	out := writeSite(t, sharedSite())
+	sm := read(t, out, "sitemap.xml")
+	mustContain(t, "sitemap.xml", sm,
+		`<?xml version="1.0" encoding="UTF-8"?>`,
+		`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">`,
+		"<loc>https://photos.example/</loc>",
+		"<loc>https://photos.example/album/a/</loc>",
+		"<loc>https://photos.example/album/b/</loc>",
+		"<loc>https://photos.example/album/a/p2/</loc>",
+		"<image:image>\n      <image:loc>https://photos.example/img/p2-full.jpg</image:loc>\n    </image:image>",
+		"<loc>https://photos.example/album/b/q1/</loc>")
+	mustNotContain(t, "sitemap.xml", sm, "overlay.html", "404", "thumb", "mobile", "<image:image></image:image>")
+	if n := strings.Count(sm, "<image:loc>"); n != 4 {
+		t.Errorf("sitemap has %d images, want 4 (one per photo page)", n)
+	}
+	if n := strings.Count(sm, "<url>"); n != 7 { // index, 2 albums, 4 photos
+		t.Errorf("sitemap has %d urls, want 7", n)
+	}
+	var doc struct {
+		URLs []struct {
+			Loc string `xml:"loc"`
+		} `xml:"url"`
+	}
+	if err := xml.Unmarshal([]byte(sm), &doc); err != nil || len(doc.URLs) != 7 {
+		t.Errorf("sitemap.xml does not parse to 7 urls: %v", err)
+	}
+	mustContain(t, "robots.txt", read(t, out, "robots.txt"), "\nSitemap: https://photos.example/sitemap.xml\n")
+}
+
+func TestSitemapNeedsBaseURL(t *testing.T) {
+	out := write(t)
+	if _, err := os.Stat(filepath.Join(out, "sitemap.xml")); !os.IsNotExist(err) {
+		t.Errorf("sitemap.xml written without base_url (err=%v)", err)
+	}
+	mustNotContain(t, "robots.txt", read(t, out, "robots.txt"), "Sitemap:")
 }

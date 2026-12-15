@@ -3,6 +3,7 @@ package render
 
 import (
 	"bytes"
+	"encoding/xml"
 	"fmt"
 	"html/template"
 	"io/fs"
@@ -205,11 +206,17 @@ func Write(outDir string, s *site.Site) error {
 	if err := copyRoot(outDir); err != nil {
 		return err
 	}
-	if err := writeRobots(outDir, s); err != nil {
-		return err
-	}
 
 	albums, hero := views(s)
+	sitemap := page{Site: s}.Abs("/sitemap.xml")
+	if err := writeRobots(outDir, sitemap); err != nil {
+		return err
+	}
+	if sitemap != "" {
+		if err := writeSitemap(outDir, page{Site: s}, albums); err != nil {
+			return err
+		}
+	}
 	year := time.Now().Year()
 	title := s.Config.Title
 	suffix := " — " + title
@@ -353,17 +360,50 @@ func copyRoot(outDir string) error {
 	return nil
 }
 
-// writeRobots renders templates/robots.txt, a plain-text template.
-func writeRobots(outDir string, s *site.Site) error {
+// writeRobots renders templates/robots.txt, a plain-text template, with
+// the sitemap's absolute URL ("" without base_url).
+func writeRobots(outDir, sitemap string) error {
 	t, err := texttemplate.ParseFS(web.FS, "templates/robots.txt")
 	if err != nil {
 		return fmt.Errorf("templates: %w", err)
 	}
 	var buf bytes.Buffer
-	if err := t.Execute(&buf, s); err != nil {
+	if err := t.Execute(&buf, struct{ Sitemap string }{sitemap}); err != nil {
 		return fmt.Errorf("render robots.txt: %w", err)
 	}
 	return writeFile(outDir, "robots.txt", buf.Bytes())
+}
+
+type sitemapURL struct {
+	Loc   string        `xml:"loc"`
+	Image *sitemapImage `xml:"image:image,omitempty"`
+}
+
+type sitemapImage struct {
+	Loc string `xml:"image:loc"`
+}
+
+// writeSitemap lists the front page, every album and every photo page; a
+// photo page also names its full-size image, for image search.
+func writeSitemap(outDir string, p page, albums []*albumView) error {
+	urls := []sitemapURL{{Loc: p.Abs("/")}}
+	for _, a := range albums {
+		urls = append(urls, sitemapURL{Loc: p.Abs(a.URL)})
+		for _, ph := range a.Photos {
+			urls = append(urls, sitemapURL{Loc: p.Abs(ph.URL), Image: &sitemapImage{p.Abs(ph.Full.URL)}})
+		}
+	}
+	doc := struct {
+		XMLName xml.Name     `xml:"urlset"`
+		NS      string       `xml:"xmlns,attr"`
+		ImageNS string       `xml:"xmlns:image,attr"`
+		URLs    []sitemapURL `xml:"url"`
+	}{NS: "http://www.sitemaps.org/schemas/sitemap/0.9", ImageNS: "http://www.google.com/schemas/sitemap-image/1.1", URLs: urls}
+	b, err := xml.MarshalIndent(doc, "", "  ")
+	if err != nil {
+		return fmt.Errorf("render sitemap.xml: %w", err)
+	}
+	return writeFile(outDir, "sitemap.xml", append([]byte(xml.Header), append(b, '\n')...))
 }
 
 func writeTemplate(outDir, rel string, t *template.Template, name string, data any) error {

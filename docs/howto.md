@@ -245,6 +245,11 @@ another crawler, add a `User-agent: <name>` line to the first group, above
 `Disallow: /`. Well-behaved crawlers obey it; it can't stop the ones that
 don't.
 
+The build also writes `/sitemap.xml`, listing the front page, every album and
+every photo page with its full-size image, and points to it from
+`robots.txt`. Both need `base_url` in `site.toml`; without it there is no
+sitemap.
+
 ## What the build warnings mean
 
 | Warning | What to do |
