@@ -57,7 +57,7 @@ Resources:
             DomainName: !Select [2, !Split ['/', !GetAtt S3Bucket.WebsiteURL]]
             CustomOriginConfig:
               OriginProtocolPolicy: 'http-only' # S3 website endpoints do not support HTTPS
-        HttpVersion: 'http2' # Forces sni and tls1.2+
+        HttpVersion: 'http2and3' # HTTP/3 (QUIC) for clients that support it, else HTTP/2
         IPV6Enabled: true
         PriceClass: 'PriceClass_100' # EU and NA edge nodes only
         DefaultCacheBehavior:
