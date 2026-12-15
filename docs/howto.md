@@ -31,38 +31,43 @@ go run ./cmd/photos serve        # if it isn't already running: http://localhost
 
 ## Add a new album
 
-1. **Export from Lightroom** into a new folder under `~/Pictures/Adobe Lightroom/`:
-   - Use your usual preset: all metadata, sRGB, your watermark.
-   - Name the folder ending in a date, e.g. `Lofoten 2026-08-15`. The site uses
-     that date as the album date.
+1. **Export the photos** from your editor as JPEGs into a new folder inside
+   the `source` folder set in `site.toml`:
+   - Keep the metadata: camera, lens, exposure and capture time come from it.
+     GPS, location, keywords and serial numbers are always left out of the
+     site's images.
+   - Export in sRGB, which is what browsers assume.
+   - The site never adds a watermark, so if you want one, add it in the export.
+   - Name the folder ending in a date, e.g. `Coast Trip 2026-08-15`. The site
+     uses that date as the album date.
 2. **Create the album file:**
    ```sh
-   go run ./cmd/photos new-album "Lofoten 2026-08-15"
+   go run ./cmd/photos new-album "Coast Trip 2026-08-15"
    ```
-   This writes `albums/lofoten-2026-08-15.toml`, listing every photo with blank
-   `title`, `caption` and `alt` lines.
+   This writes `albums/coast-trip-2026-08-15.toml`, listing every photo with
+   blank `title`, `caption` and `alt` lines.
 3. **Fill in what you want.** Everything is optional; see the next two sections.
 4. **Build and check** at http://localhost:8080/. `new-album` only writes the
    album file; the build is what adds the album's pages and puts them in
    `sitemap.xml`.
 5. **Commit the album file:**
    ```sh
-   git add albums/lofoten-2026-08-15.toml
-   git commit -m "content: Lofoten album"
+   git add albums/coast-trip-2026-08-15.toml
+   git commit -m "content: Coast Trip album"
    ```
 
-Only folders that have an album file are published. Other exports in
-`~/Pictures/Adobe Lightroom/` stay private.
+Only folders that have an album file are published. Other folders in
+`source` stay private.
 
 ## Write titles, captions and alt text
 
 Each photo has its own section in the album file:
 
 ```toml
-[photos."DSC01485.jpg"]
-title = "Valhalla ridge"
-caption = "Just under Lucifer Peak there is a ridge with incredible views."
-alt = "A hiker on a rocky ridge looking toward a jagged granite peak above a forested valley."
+[photos."IMG_0042.jpg"]
+title = "Headland at dawn"
+caption = "The trail ends on a headland above the bay."
+alt = "A hiker on a grassy headland looking over a calm bay at sunrise."
 ```
 
 | Field | Where it shows |
@@ -84,21 +89,21 @@ These go at the **top** of the album file, before the first `[photos…]`
 section. A line placed lower down would belong to a photo instead.
 
 ```toml
-folder = "Lofoten 2026-08-15"
-title = "Lofoten, Norway"
-cover = "DSC01212.jpg"
+folder = "Coast Trip 2026-08-15"
+title = "Along the coast"
+cover = "IMG_0017.jpg"
 date = 2026-08-15
 description = """
-Two weeks of midnight sun, sea fog and granite.
+A week of sea fog, tide pools and long beaches.
 
-We spent most nights at Kvalvika beach.
+We camped above the bay most nights.
 The fog only lifted twice.
 """
 ```
 
 | Field | Default when left out |
 |---|---|
-| `title` | The folder name without its date: "Lofoten" |
+| `title` | The folder name without its date: "Coast Trip" |
 | `cover` | The album's first photo by capture time. This is the photo on the album's card on the front page. |
 | `date` | The date at the end of the folder name, otherwise the latest capture date |
 | `description` | No description |
@@ -119,7 +124,7 @@ In `site.toml`, write the album file's name without `.toml`, a slash, then the
 photo's filename:
 
 ```toml
-hero = "valhalla-provincial-park-2026-10-02/DSC01485.jpg"
+hero = "coast-trip-2026-08-15/IMG_0042.jpg"
 ```
 
 If it's left empty (`hero = ""`), the newest album's cover is used. A wrong
@@ -130,7 +135,7 @@ name stops the build with an error that mentions `hero`.
 1. Export the new photos into the same folder.
 2. Run `new-album` again with the same folder name:
    ```sh
-   go run ./cmd/photos new-album "Lofoten 2026-08-15"
+   go run ./cmd/photos new-album "Coast Trip 2026-08-15"
    ```
    It finds the album's file, even if you've renamed it. It adds blank entries
    for the new photos only, and never changes text you've already written.
@@ -138,7 +143,7 @@ name stops the build with an error that mentions `hero`.
 
 ## Replace a re-edited photo
 
-Re-export it from Lightroom under the same filename, overwriting the old one,
+Re-export it from your editor under the same filename, overwriting the old one,
 and build. The build notices the new contents, makes fresh image files and
 removes the old ones. Titles, captions and alt text stay, because they're
 keyed by filename.
@@ -148,7 +153,8 @@ keyed by filename.
 Every JPEG in an album's folder is published, so the photo has to leave the
 folder:
 
-1. Move it out, for example into `~/Pictures/Adobe Lightroom/Lofoten 2026-08-15 (unpublished)/`.
+1. Move it out, for example into a `Coast Trip 2026-08-15 (unpublished)` folder
+   next to the album's folder.
    That folder has no album file, so it's never published.
 2. Delete its `[photos."…"]` section from the album file. If you forget, the
    build warns about an entry that matches no photo.
@@ -161,10 +167,10 @@ build.
 ## Rename an album or change its URL
 
 - **Shown name only:** change `title` in the album file.
-- **URL:** rename the album file. `albums/valhalla.toml` is shown at
-  `/album/valhalla/`. Then update `hero` in `site.toml` if it points into this
+- **URL:** rename the album file. `albums/coast.toml` is shown at
+  `/album/coast/`. Then update `hero` in `site.toml` if it points into this
   album.
-- **Export folder:** rename the folder in Finder, then update the album file's
+- **Export folder:** rename the folder, then update the album file's
   `folder` line to match. Keep the date at the end so the album keeps its date.
 
 Then build: the pages and `sitemap.xml` move to the new URL. Photos aren't
@@ -180,21 +186,22 @@ album, change it first.
 
 Camera and lens appear in the shooting-details line under each open photo. A
 camera or lens without a friendly name shows as the raw EXIF text, like
-`SONY ILCE-7M3`. The build warns about unnamed cameras, but not lenses. Add
+`Canon Canon EOS R6` (the make and model, which often repeat the brand).
+The build warns about unnamed cameras, but not lenses. Add
 names in `site.toml`:
 
 ```toml
 [cameras]
-"SONY ILCE-7M3" = "Sony α7 III"     # key: EXIF Make + " " + Model
+"Canon Canon EOS R6" = "Canon EOS R6"     # key: EXIF Make + " " + Model
 
 [lenses]
-"E 17-28mm F2.8-2.8" = "Tamron 17-28mm f/2.8"   # key: EXIF LensModel
+"RF24-105mm F4 L IS USM" = "Canon RF 24-105mm f/4L"   # key: EXIF LensModel
 ```
 
 To see the raw values for a photo:
 
 ```sh
-exiftool -Make -Model -LensModel "$HOME/Pictures/Adobe Lightroom/<folder>/<file>.jpg"
+exiftool -Make -Model -LensModel "<source>/<album folder>/<file>.jpg"
 ```
 
 ## Fix wrong capture dates
@@ -204,7 +211,7 @@ capture date on the exported files. This example moves 2018-02-18 to
 2026-10-02 and keeps each photo's time of day:
 
 ```sh
-cd "$HOME/Pictures/Adobe Lightroom/<folder>"
+cd "<source>/<album folder>"
 exiftool "-EXIF:DateTimeOriginal+=8:7:14 0" "-EXIF:CreateDate+=8:7:14 0" \
   "-XMP-photoshop:DateCreated+=8:7:14 0" "-XMP-xmp:CreateDate+=8:7:14 0" \
   "-IPTC:DateCreated+=8:7:14" "-IPTC:DigitalCreationDate+=8:7:14" *.jpg
@@ -213,8 +220,8 @@ exiftool "-EXIF:DateTimeOriginal+=8:7:14 0" "-EXIF:CreateDate+=8:7:14 0" \
 - The shift is years:months:days, followed by hours.
 - exiftool keeps backups named `*.jpg_original`. The site ignores them.
   Delete them with `exiftool -delete_original .` once you're happy.
-- This only fixes the exports. Fix the date in Lightroom too, or a future
-  re-export brings the wrong date back.
+- This only fixes the exports. Fix the date in your photo editor too, or a
+  future re-export brings the wrong date back.
 
 The album's own `date` comes from its folder name or the `date` field, not
 from capture dates.
@@ -298,4 +305,4 @@ sitemap.
 | `[photos] entry "X" matches no photo` | Remove the section, or fix the filename typo |
 | `has no capture date` | That photo is ordered by file date instead. Usually safe to ignore. |
 | `has no exposure fields` | The shooting-details line is left out for that photo |
-| `site.toml has no base_url` | Add `base_url = "https://photos.thaniri.ca"`; without it there's no sitemap and no link previews |
+| `site.toml has no base_url` | Add `base_url = "https://photos.example.com"`, your site's URL; without it there's no sitemap and no link previews |
