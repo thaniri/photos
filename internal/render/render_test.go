@@ -382,3 +382,80 @@ func TestAlbumDescriptionMultiline(t *testing.T) {
 	mustContain(t, "album a", read(t, out, "album/a/index.html"),
 		`<div class="description"><p>Three days in &lt;Valhalla&gt;.</p><p>We camped below Lucifer Peak.<br>The smoke cleared.</p></div>`)
 }
+
+func writeSite(t *testing.T, s *site.Site) string {
+	t.Helper()
+	out := t.TempDir()
+	if err := Write(out, s); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func sharedSite() *site.Site {
+	s := testSite()
+	s.Config.BaseURL = "https://photos.example/"
+	s.Config.Description = "Photos by Marek."
+	return s
+}
+
+func TestLinkPreviewIndex(t *testing.T) {
+	out := writeSite(t, sharedSite())
+	mustContain(t, "index.html", read(t, out, "index.html"),
+		`<meta name="description" content="Photos by Marek.">`,
+		`<link rel="canonical" href="https://photos.example/">`,
+		`<meta property="og:title" content="Marek Slabicki">`,
+		`<meta property="og:url" content="https://photos.example/">`,
+		`<meta property="og:image" content="https://photos.example/img/p1-mobile.jpg">`,
+		`<meta property="og:image:width" content="1280">`,
+		`<meta property="og:image:height" content="720">`,
+		`<meta property="og:image:alt" content="A frozen lake below dark peaks.">`,
+		`<meta name="twitter:card" content="summary_large_image">`)
+}
+
+func TestLinkPreviewAlbumAndPhoto(t *testing.T) {
+	out := writeSite(t, sharedSite())
+	album := read(t, out, "album/a/index.html")
+	mustContain(t, "album a", album,
+		`<meta name="description" content="Snow.">`,
+		`<meta property="og:title" content="Nelson">`,
+		`<meta property="og:url" content="https://photos.example/album/a/">`,
+		`<meta property="og:image" content="https://photos.example/img/p1-mobile.jpg">`)
+	// No album description: falls back to the site's.
+	mustContain(t, "album b", read(t, out, "album/b/index.html"),
+		`<meta name="description" content="Photos by Marek.">`,
+		`<meta property="og:image" content="https://photos.example/img/q1-mobile.jpg">`)
+	// A photo with a title uses it; its preview image is the photo itself.
+	mustContain(t, "p1", read(t, out, "album/a/p1/index.html"),
+		`<meta property="og:title" content="Lake">`,
+		`<meta property="og:url" content="https://photos.example/album/a/p1/">`,
+		`<meta property="og:image" content="https://photos.example/img/p1-mobile.jpg">`,
+		`<meta name="description" content="Snow.">`)
+	// Untitled photo: album title; the caption is escaped.
+	p2 := read(t, out, "album/a/p2/index.html")
+	mustContain(t, "p2", p2,
+		`<meta property="og:title" content="Nelson">`,
+		`<meta property="og:image" content="https://photos.example/img/p2-mobile.jpg">`,
+		`<meta property="og:image:width" content="720">`,
+		`content="&lt;script&gt;alert(1)&lt;/script&gt;"`)
+	mustNotContain(t, "p2", p2, "<script>alert(1)")
+}
+
+func TestLinkPreviewNeedsBaseURL(t *testing.T) {
+	out := write(t) // testSite has no base_url
+	for _, f := range []string{"index.html", "album/a/index.html", "album/a/p1/index.html"} {
+		mustNotContain(t, f, read(t, out, f), "og:", "canonical")
+	}
+	out = writeSite(t, sharedSite())
+	mustNotContain(t, "404.html", read(t, out, "404.html"), "og:", "canonical", `name="description"`)
+}
+
+func TestSummary(t *testing.T) {
+	if got := summary("One line.\nTwo.\n\nThree.", 200); got != "One line. Two. Three." {
+		t.Errorf("summary flattened = %q", got)
+	}
+	got := summary("alpha beta gamma, delta", 18)
+	if got != "alpha beta gamma…" {
+		t.Errorf("summary cut = %q", got)
+	}
+}

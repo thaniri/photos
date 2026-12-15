@@ -21,6 +21,7 @@ go run ./cmd/photos serve        # if it isn't already running: http://localhost
 - [Show a friendly camera or lens name](#show-a-friendly-camera-or-lens-name)
 - [Fix wrong capture dates](#fix-wrong-capture-dates)
 - [Change the site title](#change-the-site-title)
+- [Change how shared links look](#change-how-shared-links-look)
 - [What the build warnings mean](#what-the-build-warnings-mean)
 
 ---
@@ -216,6 +217,24 @@ from capture dates.
 
 `title` in `site.toml` sets the header (shown in capitals) and the browser tab
 titles. The footer's copyright line is fixed to your name.
+
+## Change how shared links look
+
+When someone pastes a link to the site into a chat or social media, the
+preview shows a photo, a title and a short text:
+
+| Link to | Photo | Title | Text |
+|---|---|---|---|
+| Front page | the front-page photo (`hero`) | `title` | `description` in `site.toml` |
+| An album | its cover | album title | first paragraph of the album description, else the site `description` |
+| A photo | that photo | its `title`, else the album title | its caption, else the album's text |
+
+Long text is shortened to about 200 characters. The same text is the page's
+summary in search results. Previews need `base_url` in `site.toml`: without
+it, the preview tags are left out.
+
+Apps cache previews, so a change can take a while to show up for a link
+that was already shared.
 
 ## What the build warnings mean
 

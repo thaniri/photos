@@ -1,5 +1,6 @@
 source   = "~/Pictures/Adobe Lightroom"
 title    = "Marek Slabicki Photography"
+description = "Hiking and landscape photography by Marek Slabicki."
 base_url = "https://photos.thaniri.ca"
 blog_url = "https://thaniri.ca"
 hero     = "valhalla-provincial-park-2026-10-02/DSC01485.jpg"

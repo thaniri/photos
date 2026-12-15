@@ -12,13 +12,14 @@ import (
 
 // Site is the contents of site.toml.
 type Site struct {
-	Source  string            `toml:"source"` // ~ expanded to $HOME on load
-	Title   string            `toml:"title"`
-	BaseURL string            `toml:"base_url"`
-	BlogURL string            `toml:"blog_url"`
-	Hero    string            `toml:"hero"`    // "<album-slug>/<FILE.jpg>" or ""
-	Cameras map[string]string `toml:"cameras"` // "SONY ILCE-7M3" -> "Sony α7 III"
-	Lenses  map[string]string `toml:"lenses"`  // LensModel -> display name
+	Source      string            `toml:"source"` // ~ expanded to $HOME on load
+	Title       string            `toml:"title"`
+	Description string            `toml:"description"` // front page's search/preview text; album fallback
+	BaseURL     string            `toml:"base_url"`
+	BlogURL     string            `toml:"blog_url"`
+	Hero        string            `toml:"hero"`    // "<album-slug>/<FILE.jpg>" or ""
+	Cameras     map[string]string `toml:"cameras"` // "SONY ILCE-7M3" -> "Sony α7 III"
+	Lenses      map[string]string `toml:"lenses"`  // LensModel -> display name
 }
 
 // Load reads and validates the site config at path.

@@ -25,6 +25,10 @@ type page struct {
 	Site    *site.Site
 	Title   string
 	Year    int
+	Path    string       // the page's own URL path; "" for the 404 page
+	Share   string       // title in link previews, without the site-name suffix
+	Desc    string       // meta description and link-preview text
+	Preview *photoView   // link-preview image
 	Hero    *photoView   // index
 	Albums  []*albumView // index
 	Album   *albumView   // album and permalink pages
@@ -68,6 +72,54 @@ func (p *photoView) Preload() string {
 	}
 	return strings.Join(sets, "|")
 }
+
+// Abs turns a site path into an absolute URL on base_url, or "" when
+// base_url is unset: link previews need absolute URLs.
+func (p page) Abs(rel string) string {
+	base := strings.TrimRight(p.Site.Config.BaseURL, "/")
+	if base == "" || rel == "" {
+		return ""
+	}
+	return base + rel
+}
+
+// summary flattens text to one line and shortens it to about max runes at
+// a word boundary, for meta descriptions.
+func summary(text string, max int) string {
+	var lines []string
+	for _, para := range paragraphs(text) {
+		lines = append(lines, para...)
+	}
+	s := strings.Join(lines, " ")
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	cut := string(r[:max])
+	if i := strings.LastIndex(cut, " "); i > 0 {
+		cut = cut[:i]
+	}
+	return strings.TrimRight(cut, " ,.;:") + "…"
+}
+
+// firstParagraph is the first paragraph of text, lines joined.
+func firstParagraph(text string) string {
+	if p := paragraphs(text); len(p) > 0 {
+		return strings.Join(p[0], " ")
+	}
+	return ""
+}
+
+func firstNonEmpty(s ...string) string {
+	for _, v := range s {
+		if v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+const descMax = 200
 
 var funcs = template.FuncMap{
 	"upper": strings.ToUpper,
@@ -157,9 +209,15 @@ func Write(outDir string, s *site.Site) error {
 	year := time.Now().Year()
 	title := s.Config.Title
 	suffix := " — " + title
+	siteDesc := summary(s.Config.Description, descMax)
 
+	preview := hero
+	if preview == nil && len(albums) > 0 {
+		preview = albums[0].Cover
+	}
 	if err := writeTemplate(outDir, "index.html", t.index, "layout",
-		page{Site: s, Title: title, Year: year, Hero: hero, Albums: albums}); err != nil {
+		page{Site: s, Title: title, Year: year, Path: "/", Share: title, Desc: siteDesc,
+			Preview: preview, Hero: hero, Albums: albums}); err != nil {
 		return err
 	}
 	if err := writeTemplate(outDir, "404.html", t.notFound, "layout",
@@ -168,12 +226,17 @@ func Write(outDir string, s *site.Site) error {
 	}
 	for _, a := range albums {
 		dir := path.Join("album", a.Slug)
-		p := page{Site: s, Title: a.Title + suffix, Year: year, Album: a}
+		albumDesc := firstNonEmpty(summary(firstParagraph(a.Description), descMax), siteDesc)
+		p := page{Site: s, Title: a.Title + suffix, Year: year, Path: a.URL, Share: a.Title,
+			Desc: albumDesc, Preview: a.Cover, Album: a}
 		if err := writeTemplate(outDir, path.Join(dir, "index.html"), t.album, "layout", p); err != nil {
 			return err
 		}
 		for _, ph := range a.Photos {
 			p.Overlay = ph
+			p.Path, p.Preview = ph.URL, ph
+			p.Share = firstNonEmpty(ph.Title, a.Title)
+			p.Desc = firstNonEmpty(summary(ph.Caption, descMax), albumDesc)
 			if err := writeTemplate(outDir, path.Join(dir, ph.Slug, "index.html"), t.album, "layout", p); err != nil {
 				return err
 			}
