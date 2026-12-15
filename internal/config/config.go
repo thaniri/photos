@@ -21,7 +21,7 @@ type Site struct {
 	Links       []Link            `toml:"links"`    // footer links, e.g. social profiles
 	RootDir     string            `toml:"root_dir"` // files copied to the site root, e.g. favicons; relative to site.toml
 	Hero        string            `toml:"hero"`     // "<album-slug>/<FILE.jpg>" or ""
-	Cameras     map[string]string `toml:"cameras"`  // "SONY ILCE-7M3" -> "Sony α7 III"
+	Cameras     map[string]string `toml:"cameras"`  // "ACME Z1" -> "Acme Zeta α1"
 	Lenses      map[string]string `toml:"lenses"`   // LensModel -> display name
 }
 

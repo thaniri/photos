@@ -87,9 +87,9 @@ func TestAlbumDateDefaults(t *testing.T) {
 		f    album.File
 		want time.Time
 	}{
-		{"explicit", album.File{Slug: "a", Folder: "Nelson 2026-10-02", Date: time.Date(2025, 5, 6, 0, 0, 0, 0, time.Local)}, time.Date(2025, 5, 6, 0, 0, 0, 0, time.UTC)},
-		{"folder", album.File{Slug: "a", Folder: "Nelson 2026-10-02"}, time.Date(2026, 10, 2, 0, 0, 0, 0, time.UTC)},
-		{"taken", album.File{Slug: "a", Folder: "Nelson"}, time.Date(2018, 3, 1, 0, 0, 0, 0, time.UTC)},
+		{"explicit", album.File{Slug: "a", Folder: "Coast 2026-10-02", Date: time.Date(2025, 5, 6, 0, 0, 0, 0, time.Local)}, time.Date(2025, 5, 6, 0, 0, 0, 0, time.UTC)},
+		{"folder", album.File{Slug: "a", Folder: "Coast 2026-10-02"}, time.Date(2026, 10, 2, 0, 0, 0, 0, time.UTC)},
+		{"taken", album.File{Slug: "a", Folder: "Coast"}, time.Date(2018, 3, 1, 0, 0, 0, 0, time.UTC)},
 	}
 	for _, c := range cases {
 		s, _ := assemble(t, []album.File{c.f}, taken)
@@ -102,7 +102,7 @@ func TestAlbumDateDefaults(t *testing.T) {
 func TestAlbumTitleDefault(t *testing.T) {
 	photos := map[string][]SourcePhoto{"a": {sp("x.jpg", day(2020, 1, 1))}, "b": {sp("x.jpg", day(2020, 1, 1))}}
 	files := []album.File{
-		{Slug: "a", Folder: "nelson-trip 2026-10-02"},
+		{Slug: "a", Folder: "coast-trip 2026-10-02"},
 		{Slug: "b", Folder: "ignored", Title: "Explicit", Description: "desc"},
 	}
 	s, _ := assemble(t, files, photos)
@@ -110,7 +110,7 @@ func TestAlbumTitleDefault(t *testing.T) {
 	for _, a := range s.Albums {
 		byslug[a.Slug] = a
 	}
-	if byslug["a"].Title != "Nelson Trip" {
+	if byslug["a"].Title != "Coast Trip" {
 		t.Errorf("title = %q", byslug["a"].Title)
 	}
 	if byslug["b"].Title != "Explicit" || byslug["b"].Description != "desc" {
@@ -202,10 +202,10 @@ func TestPhotoSlugKeepsUnderscore(t *testing.T) {
 
 func TestHero(t *testing.T) {
 	photos := map[string][]SourcePhoto{
-		"nelson": {sp("DSC01433.jpg", day(2018, 1, 1)), sp("DSC01434.jpg", day(2018, 1, 2))},
-		"newer":  {sp("N.jpg", day(2020, 1, 1))},
+		"coast": {sp("DSC01433.jpg", day(2018, 1, 1)), sp("DSC01434.jpg", day(2018, 1, 2))},
+		"newer": {sp("N.jpg", day(2020, 1, 1))},
 	}
-	files := []album.File{{Slug: "nelson", Folder: "Nelson 2018-01-01"}, {Slug: "newer", Folder: "Newer 2026-01-01"}}
+	files := []album.File{{Slug: "coast", Folder: "Coast 2018-01-01"}, {Slug: "newer", Folder: "Newer 2026-01-01"}}
 
 	s, _ := assemble(t, files, photos)
 	if s.Hero.File != "N.jpg" {
@@ -213,7 +213,7 @@ func TestHero(t *testing.T) {
 	}
 
 	var w warnings
-	s, err := Assemble(config.Site{Hero: "nelson/DSC01434.jpg"}, files, photos, w.add)
+	s, err := Assemble(config.Site{Hero: "coast/DSC01434.jpg"}, files, photos, w.add)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +221,7 @@ func TestHero(t *testing.T) {
 		t.Errorf("explicit hero = %s", s.Hero.File)
 	}
 
-	for _, bad := range []string{"nelson/missing.jpg", "nope/N.jpg", "noslash"} {
+	for _, bad := range []string{"coast/missing.jpg", "nope/N.jpg", "noslash"} {
 		err := assembleErr(t, config.Site{Hero: bad}, files, photos)
 		if !strings.Contains(err.Error(), "hero") {
 			t.Errorf("%s: err = %v", bad, err)

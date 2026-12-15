@@ -9,15 +9,15 @@ import (
 )
 
 var testCfg = config.Site{
-	Cameras: map[string]string{"SONY ILCE-7M3": "Sony α7 III"},
-	Lenses:  map[string]string{"E 17-28mm F2.8-2.8": "Tamron 17-28mm f/2.8"},
+	Cameras: map[string]string{"ACME Z1": "Acme Zeta α1"},
+	Lenses:  map[string]string{"ACME 17-28mm F2.8": "Acme Pro 17-28mm f/2.8"},
 }
 
 func TestExifLineFull(t *testing.T) {
-	e := meta.Exif{Make: "SONY", Model: "ILCE-7M3", LensModel: "E 17-28mm F2.8-2.8",
+	e := meta.Exif{Make: "ACME", Model: "Z1", LensModel: "ACME 17-28mm F2.8",
 		FocalLength: 17, FNumber: 11, ExposureTime: 0.002, ISO: 50}
 	cfg := config.Site{Cameras: testCfg.Cameras}
-	want := "Sony α7 III · E 17-28mm F2.8-2.8 · 17mm · f/11 · 1/500s · ISO 50"
+	want := "Acme Zeta α1 · ACME 17-28mm F2.8 · 17mm · f/11 · 1/500s · ISO 50"
 	if got := ExifLine(e, cfg, func(string) {}); got != want {
 		t.Errorf("got %q want %q", got, want)
 	}
@@ -50,8 +50,8 @@ func TestExifLineFocalLength(t *testing.T) {
 }
 
 func TestExifLineLensMap(t *testing.T) {
-	got := ExifLine(meta.Exif{LensModel: "E 17-28mm F2.8-2.8"}, testCfg, func(string) {})
-	if got != "Tamron 17-28mm f/2.8" {
+	got := ExifLine(meta.Exif{LensModel: "ACME 17-28mm F2.8"}, testCfg, func(string) {})
+	if got != "Acme Pro 17-28mm f/2.8" {
 		t.Errorf("got %q", got)
 	}
 }

@@ -24,15 +24,15 @@ func fixture(t *testing.T, path string, w, h int) string {
 	thumb := filepath.Join(t.TempDir(), "thumb.jpg")
 	testutil.WriteJPEG(t, thumb, 8, 6)
 	testutil.Exiftool(t, "-overwrite_original",
-		"-EXIF:Make=SONY", "-EXIF:Model=ILCE-7M3",
-		"-EXIF:LensModel=E 17-28mm F2.8-2.8",
+		"-EXIF:Make=ACME", "-EXIF:Model=Z1",
+		"-EXIF:LensModel=ACME 17-28mm F2.8",
 		"-EXIF:FocalLength=17", "-EXIF:FNumber=11",
 		"-EXIF:ExposureTime=0.002", "-EXIF:ISO=50",
 		"-EXIF:DateTimeOriginal=2026:10:02 10:46:33",
 		"-EXIF:Orientation#=6",
 		"-XMP-crs:Exposure2012=+3.69",
-		"-GPSLatitude=49.49", "-GPSLatitudeRef=N",
-		"-IPTC:City=Nelson", "-XMP-dc:Title=Secret",
+		"-GPSLatitude=12.34", "-GPSLatitudeRef=N",
+		"-IPTC:City=Exampleville", "-XMP-dc:Title=Secret",
 		"-EXIF:SerialNumber=1234", "-XMP-aux:SerialNumber=5678",
 		"-IPTC:Keywords=private",
 		"-ThumbnailImage<="+thumb,
@@ -59,7 +59,7 @@ func TestReadParsesFields(t *testing.T) {
 	if !ok {
 		t.Fatalf("no entry keyed by %q: %v", p, got)
 	}
-	if e.Make != "SONY" || e.Model != "ILCE-7M3" || e.LensModel != "E 17-28mm F2.8-2.8" {
+	if e.Make != "ACME" || e.Model != "Z1" || e.LensModel != "ACME 17-28mm F2.8" {
 		t.Errorf("strings = %+v", e)
 	}
 	if e.FocalLength != 17 || e.FNumber != 11 || e.ExposureTime != 0.002 || e.ISO != 50 {

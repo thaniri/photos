@@ -27,20 +27,20 @@ func variants(name string, tw, th, mw, mh, fw, fh int) pipeline.Variants {
 
 // testSite has album "a" (landscape, portrait, small source) and album "b".
 func testSite() *site.Site {
-	p1 := &site.Photo{Slug: "p1", File: "P1.jpg", Title: "Lake", Alt: "A frozen lake below dark peaks.", ExifLine: "Sony α7 III · 17mm",
+	p1 := &site.Photo{Slug: "p1", File: "P1.jpg", Title: "Lake", Alt: "A frozen lake below dark peaks.", ExifLine: "Acme Zeta α1 · 17mm",
 		Variants: variants("p1", 600, 338, 1280, 720, 2560, 1440)}
 	p2 := &site.Photo{Slug: "p2", File: "P2.jpg", Caption: "<script>alert(1)</script>",
 		Variants: variants("p2", 338, 600, 720, 1280, 1440, 2560)}
 	p3 := &site.Photo{Slug: "p3", File: "P3.jpg",
 		Variants: variants("h", 600, 400, 1000, 667, 1000, 667)}
-	q1 := &site.Photo{Slug: "q1", File: "Q1.jpg", ExifLine: "Sony α7 III",
+	q1 := &site.Photo{Slug: "q1", File: "Q1.jpg", ExifLine: "Acme Zeta α1",
 		Variants: variants("q1", 600, 400, 1280, 853, 2560, 1707)}
-	a := &site.Album{Slug: "a", Title: "Nelson", Description: "Snow.",
+	a := &site.Album{Slug: "a", Title: "Coast", Description: "Snow.",
 		Date: time.Date(2026, 10, 2, 0, 0, 0, 0, time.UTC), Cover: p1, Photos: []*site.Photo{p1, p2, p3}}
 	b := &site.Album{Slug: "b", Title: "Older",
 		Date: time.Date(2025, 1, 5, 0, 0, 0, 0, time.UTC), Cover: q1, Photos: []*site.Photo{q1}}
 	return &site.Site{
-		Config: config.Site{Title: "Marek Slabicki", BlogURL: "https://thaniri.ca",
+		Config: config.Site{Title: "Example Photos", BlogURL: "https://example.com",
 			Author: "Jane Doe", Links: []config.Link{{Label: "Mastodon", URL: "https://example.social/@jane"}}},
 		Albums: []*site.Album{a, b},
 		Hero:   p1,
@@ -127,8 +127,8 @@ func TestAlbumPageCells(t *testing.T) {
 		`href="/album/a/p1/"`, `style="--ar: 1.7778"`, `loading="lazy"`,
 		`width="600" height="338"`,
 		`style="--ar: 0.5625"`, `width="338" height="600"`, // portrait
-		`<title>Nelson — Marek Slabicki</title>`,
-		`alt="A frozen lake below dark peaks."`, `alt="Nelson photo 2"`, `alt="Nelson photo 3"`,
+		`<title>Coast — Example Photos</title>`,
+		`alt="A frozen lake below dark peaks."`, `alt="Coast photo 2"`, `alt="Coast photo 3"`,
 		`Snow.`, `3 photos`, `Oct 2026`,
 	)
 }
@@ -145,7 +145,7 @@ func TestPermalinkHasOverlayOpen(t *testing.T) {
 	out := write(t)
 	page := read(t, out, "album/a/p1/index.html")
 	mustContain(t, "permalink", page,
-		`href="/album/a/p2/"`, `class="grid"`, `<title>Nelson — Marek Slabicki</title>`)
+		`href="/album/a/p2/"`, `class="grid"`, `<title>Coast — Example Photos</title>`)
 	i := strings.Index(page, `id="overlay"`)
 	if i < 0 {
 		t.Fatal("permalink: no #overlay")
@@ -184,7 +184,7 @@ func TestOverlayOmitsEmptyText(t *testing.T) {
 	mustNotContain(t, "p3 overlay", frag, "<figcaption", `class="caption"`, `class="exif"`, `class="title"`)
 	// q1 has an exif line only.
 	frag = read(t, out, "album/b/q1/overlay.html")
-	mustContain(t, "q1 overlay", frag, `<p class="exif">Sony α7 III</p>`)
+	mustContain(t, "q1 overlay", frag, `<p class="exif">Acme Zeta α1</p>`)
 	mustNotContain(t, "q1 overlay", frag, `class="caption"`, `class="title"`)
 }
 
@@ -199,8 +199,8 @@ func TestIndexPage(t *testing.T) {
 	out := write(t)
 	page := read(t, out, "index.html")
 	mustContain(t, "index", page,
-		`<html lang="en">`, `<body hx-boost="true">`, `<title>Marek Slabicki</title>`,
-		`MAREK SLABICKI`, `href="https://thaniri.ca"`,
+		`<html lang="en">`, `<body hx-boost="true">`, `<title>Example Photos</title>`,
+		`EXAMPLE PHOTOS`, `href="https://example.com"`,
 		`loading="eager"`, `fetchpriority="high"`,
 		`srcset="/img/p1-mobile.jpg 1280w, /img/p1-full.jpg 2560w"`,
 		`href="/album/a/"`, `href="/album/b/"`, `3 photos`, `1 photo<`, `Oct 2026`, `Jan 2025`,
@@ -481,13 +481,13 @@ func TestParagraphs(t *testing.T) {
 // A blank line starts a new paragraph; a single newline is a line break.
 func TestAlbumDescriptionMultiline(t *testing.T) {
 	s := testSite()
-	s.Albums[0].Description = "Three days in <Valhalla>.\n\nWe camped below Lucifer Peak.\nThe smoke cleared."
+	s.Albums[0].Description = "Three days in <the hills>.\n\nWe camped below the ridge.\nThe fog cleared."
 	out := t.TempDir()
 	if err := Write(out, s); err != nil {
 		t.Fatal(err)
 	}
 	mustContain(t, "album a", read(t, out, "album/a/index.html"),
-		`<div class="description"><p>Three days in &lt;Valhalla&gt;.</p><p>We camped below Lucifer Peak.<br>The smoke cleared.</p></div>`)
+		`<div class="description"><p>Three days in &lt;the hills&gt;.</p><p>We camped below the ridge.<br>The fog cleared.</p></div>`)
 }
 
 func writeSite(t *testing.T, s *site.Site) string {
@@ -502,16 +502,16 @@ func writeSite(t *testing.T, s *site.Site) string {
 func sharedSite() *site.Site {
 	s := testSite()
 	s.Config.BaseURL = "https://photos.example/"
-	s.Config.Description = "Photos by Marek."
+	s.Config.Description = "Photos by Jane Doe."
 	return s
 }
 
 func TestLinkPreviewIndex(t *testing.T) {
 	out := writeSite(t, sharedSite())
 	mustContain(t, "index.html", read(t, out, "index.html"),
-		`<meta name="description" content="Photos by Marek.">`,
+		`<meta name="description" content="Photos by Jane Doe.">`,
 		`<link rel="canonical" href="https://photos.example/">`,
-		`<meta property="og:title" content="Marek Slabicki">`,
+		`<meta property="og:title" content="Example Photos">`,
 		`<meta property="og:url" content="https://photos.example/">`,
 		`<meta property="og:image" content="https://photos.example/img/p1-mobile.jpg">`,
 		`<meta property="og:image:width" content="1280">`,
@@ -525,12 +525,12 @@ func TestLinkPreviewAlbumAndPhoto(t *testing.T) {
 	album := read(t, out, "album/a/index.html")
 	mustContain(t, "album a", album,
 		`<meta name="description" content="Snow.">`,
-		`<meta property="og:title" content="Nelson">`,
+		`<meta property="og:title" content="Coast">`,
 		`<meta property="og:url" content="https://photos.example/album/a/">`,
 		`<meta property="og:image" content="https://photos.example/img/p1-mobile.jpg">`)
 	// No album description: falls back to the site's.
 	mustContain(t, "album b", read(t, out, "album/b/index.html"),
-		`<meta name="description" content="Photos by Marek.">`,
+		`<meta name="description" content="Photos by Jane Doe.">`,
 		`<meta property="og:image" content="https://photos.example/img/q1-mobile.jpg">`)
 	// A photo with a title uses it; its preview image is the photo itself.
 	mustContain(t, "p1", read(t, out, "album/a/p1/index.html"),
@@ -541,7 +541,7 @@ func TestLinkPreviewAlbumAndPhoto(t *testing.T) {
 	// Untitled photo: album title; the caption is escaped.
 	p2 := read(t, out, "album/a/p2/index.html")
 	mustContain(t, "p2", p2,
-		`<meta property="og:title" content="Nelson">`,
+		`<meta property="og:title" content="Coast">`,
 		`<meta property="og:image" content="https://photos.example/img/p2-mobile.jpg">`,
 		`<meta property="og:image:width" content="720">`,
 		`content="&lt;script&gt;alert(1)&lt;/script&gt;"`)

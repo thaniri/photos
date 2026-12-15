@@ -28,11 +28,11 @@ func TestLoadExpandsHome(t *testing.T) {
 }
 
 func TestLoadReadsCameraMap(t *testing.T) {
-	s, err := Load(write(t, "source = \"/x\"\n[cameras]\n\"SONY ILCE-7M3\" = \"Sony α7 III\"\n"))
+	s, err := Load(write(t, "source = \"/x\"\n[cameras]\n\"ACME Z1\" = \"Acme Zeta α1\"\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := s.Cameras["SONY ILCE-7M3"]; got != "Sony α7 III" {
+	if got := s.Cameras["ACME Z1"]; got != "Acme Zeta α1" {
 		t.Errorf("camera = %q", got)
 	}
 }

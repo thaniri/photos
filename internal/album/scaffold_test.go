@@ -9,18 +9,18 @@ import (
 )
 
 func TestUpsertCreates(t *testing.T) {
-	p := filepath.Join(t.TempDir(), "nelson.toml")
-	added, err := Upsert(p, "Nelson 2026-10-02", []string{"B.jpg", "A.jpg"})
+	p := filepath.Join(t.TempDir(), "coast.toml")
+	added, err := Upsert(p, "Coast 2026-10-02", []string{"B.jpg", "A.jpg"})
 	if err != nil || added != 2 {
 		t.Fatalf("added=%d err=%v", added, err)
 	}
 	b, _ := os.ReadFile(p)
-	want := "folder = \"Nelson 2026-10-02\"\n\n[photos.\"A.jpg\"]\ntitle = \"\"\ncaption = \"\"\nalt = \"\"\n\n[photos.\"B.jpg\"]\ntitle = \"\"\ncaption = \"\"\nalt = \"\"\n"
+	want := "folder = \"Coast 2026-10-02\"\n\n[photos.\"A.jpg\"]\ntitle = \"\"\ncaption = \"\"\nalt = \"\"\n\n[photos.\"B.jpg\"]\ntitle = \"\"\ncaption = \"\"\nalt = \"\"\n"
 	if string(b) != want {
 		t.Errorf("got:\n%s\nwant:\n%s", b, want)
 	}
 	f, err := Load(p)
-	if err != nil || len(f.Photos) != 2 || f.Folder != "Nelson 2026-10-02" {
+	if err != nil || len(f.Photos) != 2 || f.Folder != "Coast 2026-10-02" {
 		t.Errorf("load: %v %v", f, err)
 	}
 }

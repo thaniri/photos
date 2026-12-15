@@ -25,16 +25,16 @@ func buildFixture(t *testing.T) (cfgPath, albumsDir, outDir string, sources []st
 		sources = append(sources, p)
 	}
 	testutil.Exiftool(t, "-overwrite_original",
-		"-EXIF:Make=SONY", "-EXIF:Model=ILCE-7M3",
+		"-EXIF:Make=ACME", "-EXIF:Model=Z1",
 		"-EXIF:DateTimeOriginal=2026:10:02 10:46:33",
-		"-GPSLatitude=49.49", "-GPSLatitudeRef=N", sources[0])
+		"-GPSLatitude=12.34", "-GPSLatitudeRef=N", sources[0])
 	if !strings.Contains(testutil.Exiftool(t, "-a", "-G1", "-s", sources[0]), "GPS") {
 		t.Fatal("fixture source lacks GPS")
 	}
 
 	cfgPath = filepath.Join(root, "site.toml")
 	cfg := "source = " + quote(filepath.Join(root, "src")) + "\ntitle = \"Test Site\"\nblog_url = \"https://example.com\"\n" +
-		"[cameras]\n\"SONY ILCE-7M3\" = \"Sony α7 III\"\n"
+		"[cameras]\n\"ACME Z1\" = \"Acme Zeta α1\"\n"
 	if err := os.WriteFile(cfgPath, []byte(cfg), 0o644); err != nil {
 		t.Fatal(err)
 	}

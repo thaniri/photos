@@ -10,7 +10,7 @@ import (
 
 func TestSlugify(t *testing.T) {
 	cases := map[string]string{
-		"Nelson 2026-10-02": "nelson-2026-10-02",
+		"Coast 2026-10-02":  "coast-2026-10-02",
 		"DSC01434":          "dsc01434",
 		"DSC 01434 (2)":     "dsc-01434-2",
 		"  Ünïcode__Trip  ": "unicode-trip",
@@ -37,20 +37,20 @@ func TestPhotoSlug(t *testing.T) {
 }
 
 func TestFolderDate(t *testing.T) {
-	d, ok := FolderDate("Nelson 2026-10-02")
+	d, ok := FolderDate("Coast 2026-10-02")
 	if !ok || !d.Equal(time.Date(2026, 10, 2, 0, 0, 0, 0, time.UTC)) {
 		t.Errorf("got %v, %v", d, ok)
 	}
-	if _, ok := FolderDate("Nelson"); ok {
-		t.Error("Nelson should have no date")
+	if _, ok := FolderDate("Coast"); ok {
+		t.Error("Coast should have no date")
 	}
 }
 
 func TestTitleFromFolder(t *testing.T) {
 	cases := map[string]string{
-		"Nelson 2026-10-02": "Nelson",
-		"iceland-2026":      "Iceland 2026",
-		"toronto_streets":   "Toronto Streets",
+		"Coast 2026-10-02": "Coast",
+		"iceland-2026":     "Iceland 2026",
+		"toronto_streets":  "Toronto Streets",
 	}
 	for in, want := range cases {
 		if got := TitleFromFolder(in); got != want {
@@ -70,8 +70,8 @@ func TestIsJPEG(t *testing.T) {
 }
 
 func TestLoadSetsSlugAndParsesDate(t *testing.T) {
-	p := filepath.Join(t.TempDir(), "nelson.toml")
-	src := "folder = \"Nelson 2026-10-02\"\ndate = 2026-10-02\n\n[photos.\"DSC01434.jpg\"]\ntitle = \"Lake\"\nalt = \"A frozen lake below dark peaks.\"\n"
+	p := filepath.Join(t.TempDir(), "coast.toml")
+	src := "folder = \"Coast 2026-10-02\"\ndate = 2026-10-02\n\n[photos.\"DSC01434.jpg\"]\ntitle = \"Lake\"\nalt = \"A frozen lake below dark peaks.\"\n"
 	if err := os.WriteFile(p, []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ func TestLoadSetsSlugAndParsesDate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.Slug != "nelson" {
+	if f.Slug != "coast" {
 		t.Errorf("slug = %q", f.Slug)
 	}
 	if f.Date.Year() != 2026 || f.Date.Month() != 10 || f.Date.Day() != 2 {

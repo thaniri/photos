@@ -11,7 +11,7 @@ func TestCheckOutDirRules(t *testing.T) {
 	root := t.TempDir()
 	cfgDir := filepath.Join(root, "repo")
 	albums := filepath.Join(root, "albums")
-	source := filepath.Join(root, "Lightroom")
+	source := filepath.Join(root, "exports")
 	for _, d := range []string{cfgDir, albums, source} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
