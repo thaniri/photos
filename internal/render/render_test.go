@@ -102,6 +102,7 @@ func TestWriteFileTree(t *testing.T) {
 		"album/a/p2/index.html", "album/a/p2/overlay.html",
 		"album/a/p3/index.html", "album/a/p3/overlay.html",
 		"album/b/q1/index.html", "album/b/q1/overlay.html",
+		"favicon.ico", "favicon-32x32.png",
 		"img/keep.jpg", Marker,
 	}
 	for _, f := range want {
@@ -206,6 +207,13 @@ func TestIndexPage(t *testing.T) {
 	// Albums appear in model order (newest first).
 	if strings.Index(page, `href="/album/a/"`) > strings.Index(page, `href="/album/b/"`) {
 		t.Error("index: album order not preserved")
+	}
+}
+
+func TestFaviconLinked(t *testing.T) {
+	out := write(t)
+	for _, f := range []string{"index.html", "404.html", "album/a/index.html", "album/a/p1/index.html"} {
+		mustContain(t, f, read(t, out, f), `<link rel="icon" href="/favicon.ico"`, `href="/favicon-32x32.png"`)
 	}
 }
 

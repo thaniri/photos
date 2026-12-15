@@ -149,6 +149,9 @@ func Write(outDir string, s *site.Site) error {
 	if err := copyStatic(outDir); err != nil {
 		return err
 	}
+	if err := copyRoot(outDir); err != nil {
+		return err
+	}
 
 	albums, hero := views(s)
 	year := time.Now().Year()
@@ -262,6 +265,25 @@ func copyStatic(outDir string) error {
 		}
 		return writeFile(outDir, p, b)
 	})
+}
+
+// copyRoot copies web/root/* to the top of outDir, for files browsers look
+// for at fixed root paths, such as /favicon.ico.
+func copyRoot(outDir string) error {
+	entries, err := fs.ReadDir(web.FS, "root")
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		b, err := web.FS.ReadFile("root/" + e.Name())
+		if err != nil {
+			return err
+		}
+		if err := writeFile(outDir, e.Name(), b); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func writeTemplate(outDir, rel string, t *template.Template, name string, data any) error {

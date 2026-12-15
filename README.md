@@ -115,6 +115,7 @@ internal/site/         assembles albums: order, dates, covers, warnings, shootin
 internal/render/       writes the HTML from the templates
 web/templates/         page templates (layout, front page, album, overlay, 404)
 web/static/            site.css, site.js, htmx.min.js (htmx 2.0.4, vendored)
+web/root/              files served at the site root: favicons (copied from thaniri.ca)
 docs/                  how-to guide, design and plan
 public/                build output (git-ignored)
 ```
