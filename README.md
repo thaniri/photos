@@ -1,21 +1,53 @@
-# photos.thaniri.ca
+# photos
 
-A small Go tool that turns Lightroom export folders into a static photo
+A small Go tool that turns folders of exported JPEGs into a static photo
 portfolio: a front page, album pages, and a photo overlay powered by HTMX. No
-server, no database. Everything is built on the laptop into `public/`.
+server, no database. Everything is built on your computer into `public/`, and
+can be served from any static host. [Deploying](#deploying) covers S3 +
+CloudFront.
+
+Any photo editor works (Lightroom, Capture One, darktable, Apple Photos…), as
+long as it exports JPEGs into one folder per album.
 
 - How to do everyday things (add an album, captions, covers…): [docs/howto.md](docs/howto.md)
 - Why it's built this way: [the design](docs/superpowers/specs/2026-12-13-photo-portfolio-design.md)
 
-The site is served from S3 + CloudFront at https://photos.thaniri.ca. See
-[Deploying](#deploying).
+## Make it your own
+
+Everything specific to one site is in these config files. To start your own
+site, replace them; the code, templates and tests don't need changing.
+
+| File | Holds |
+|---|---|
+| `site.toml` | site settings (below) |
+| `albums/*.toml` | one file per published album. Delete the existing ones, then add yours with `new-album`. |
+| `root/` | files copied to the top of the site, such as favicons. Replace with your own, or remove `root_dir` from `site.toml`. |
+| `deploy.env` | domain, hosted zone, region and stack names for [Deploying](#deploying) |
+
+`site.toml` settings:
+
+| Key | What it does | Required |
+|---|---|---|
+| `source` | the folder holding your album export folders. Absolute, or starting with `~`. | yes |
+| `title` | header text (shown in capitals) and browser tab titles | |
+| `description` | front page's search and link-preview text | |
+| `base_url` | the site's public URL, e.g. `https://photos.example.com`. Needed for the sitemap and link previews. | |
+| `blog_url` | a link in the header to another site of yours, shown as its host name | |
+| `hero` | the front-page photo, as `<album>/<file.jpg>`; empty uses the newest album's cover | |
+| `author` | footer copyright line, `© <year> <author>` | |
+| `root_dir` | folder of files copied to the site root, relative to `site.toml` | |
+| `[[links]]` | footer links, each with `label` and `url` | |
+| `[cameras]`, `[lenses]` | friendly names for cameras and lenses in the shooting details | |
+
+Top-level keys go first, then the `[[links]]` and `[cameras]`/`[lenses]`
+tables. [docs/howto.md](docs/howto.md) has an example for each.
 
 ## Dev environment
 
 All tools come from a Nix flake, so nothing needs installing globally except Nix.
 
 ```sh
-cd ~/Workspace/thaniri/photos
+cd photos                        # wherever you cloned the repo
 nix develop                      # opens a shell with the tools below
 ```
 
@@ -67,8 +99,8 @@ Each command accepts `-h`. The flags you might use:
    hash of the photo's contents, so unchanged photos are skipped on later
    builds (`cached` in the summary).
 4. Copies only the allowed metadata onto each output:
-   - mobile and full get camera info, Lightroom's Camera Raw settings and the
-     colour profile
+   - mobile and full get camera info, the editing settings that Lightroom and
+     Camera Raw record (`XMP-crs` tags), and the colour profile
    - thumbnails get only the colour profile
    - GPS, location, keywords, serial numbers and so on are never copied
 5. Writes the HTML pages, `robots.txt` and `sitemap.xml`, then deletes images
@@ -99,7 +131,7 @@ marker file into `public/`, and refuses to build into:
 - `/` or your home folder
 - the repo itself, or any folder that contains it
 - `albums/`
-- your Lightroom export folder, or anywhere inside it
+- the export folder (`source` in `site.toml`), or anywhere inside it
 
 If you delete `public/`, the next build simply recreates it.
 
@@ -162,7 +194,7 @@ with `cfn-lint infra/*.yaml` before changing a stack.
 ## Repo layout
 
 ```
-site.toml              site settings: title, export folder, hero photo, camera/lens names
+site.toml              site settings: title, export folder, hero photo, footer, camera/lens names
 albums/<slug>.toml     one file per published album (titles, captions, alt text, cover…)
 cmd/photos/            the CLI: build, serve, new-album, output-folder guard
 internal/config/       loads site.toml
@@ -177,7 +209,7 @@ web/static/            site.css, site.js, htmx.min.js (htmx 2.0.4, vendored)
 root/                  files copied to the site root: favicons (root_dir in site.toml)
 docs/                  how-to guide, design and plan
 deploy.env             deployment settings: domain, hosted zone, region, stack names
-infra/                 CloudFormation: certificate (us-east-1) and site (ca-central-1) stacks
+infra/                 CloudFormation: certificate (us-east-1) and site stacks
 hack/deploy.sh         build, upload to S3, invalidate CloudFront
 public/                build output (git-ignored)
 ```
@@ -185,8 +217,8 @@ public/                build output (git-ignored)
 Templates and static files are compiled into the binary (`web/embed.go`).
 After editing them, just rebuild.
 
-What's in git: code, `site.toml` and `albums/*.toml`. What's not: photos and
-`public/`.
+What's in git: code and the config files (`site.toml`, `albums/*.toml`,
+`root/`, `deploy.env`). What's not: photos and `public/`.
 
 ## Tests
 
@@ -203,8 +235,8 @@ none of it reaches the outputs. Keep them passing.
 
 ## Changing the site
 
-- **Look and feel:** `web/static/site.css`. It uses the same font list as
-  thaniri.ca. There are no web fonts and no CSS framework.
+- **Look and feel:** `web/static/site.css`. It uses the system font stack.
+  There are no web fonts and no CSS framework.
 - **Page structure:** `web/templates/*.html`. They use Go's `html/template`,
   which escapes captions and titles automatically.
 - **Overlay behaviour** (arrow keys, swipe, Esc, preloading, keyboard focus):
