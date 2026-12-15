@@ -83,6 +83,25 @@ var funcs = template.FuncMap{
 		}
 		return fmt.Sprintf("%d photos", n)
 	},
+	"paragraphs": paragraphs,
+}
+
+// paragraphs splits text into paragraphs at blank lines, and each paragraph
+// into its lines, trimming whitespace and dropping empty paragraphs.
+func paragraphs(text string) [][]string {
+	var out [][]string
+	var cur []string
+	for _, line := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			cur = append(cur, line)
+		} else if cur != nil {
+			out, cur = append(out, cur), nil
+		}
+	}
+	if cur != nil {
+		out = append(out, cur)
+	}
+	return out
 }
 
 type templates struct{ index, album, notFound, overlay *template.Template }

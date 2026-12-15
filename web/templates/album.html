@@ -8,7 +8,7 @@
 <a class="cell" href="{{.URL}}" hx-get="{{.URL}}overlay.html" hx-target="#overlay" hx-swap="innerHTML" hx-push-url="{{.URL}}" style="--ar: {{.AR}}"><img src="{{.Thumb.URL}}" width="{{.Thumb.W}}" height="{{.Thumb.H}}" alt="{{.Alt}}" loading="lazy"></a>
 {{- end}}
 </div>
-{{- with .Description}}
-<p class="description">{{.}}</p>
+{{- with paragraphs .Description}}
+<div class="description">{{range .}}<p>{{range $i, $line := .}}{{if $i}}<br>{{end}}{{$line}}{{end}}</p>{{end}}</div>
 {{- end}}
 {{end}}{{end}}

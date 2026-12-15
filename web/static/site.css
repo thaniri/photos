@@ -58,6 +58,8 @@ h1 { margin: 0; font-size: 1.5rem; font-weight: 400; letter-spacing: .02em; colo
 .album-header { padding: 2.5rem clamp(1rem, 4vw, 3rem) 2rem; max-width: 46rem; }
 .album-header .meta { margin: .35rem 0 0; }
 .description { max-width: 65ch; margin: 3rem clamp(1rem, 4vw, 3rem) 0; color: #bbb; line-height: 1.6; }
+.description p { margin: 0; }
+.description p + p { margin-top: 1em; }
 
 /* Justified grid without JS: each cell grows in proportion to its aspect ratio. */
 .grid { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 clamp(4px, 1vw, 1rem); }

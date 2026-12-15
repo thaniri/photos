@@ -3,6 +3,7 @@ package render
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -328,7 +329,7 @@ func TestAlbumDescriptionBelowGrid(t *testing.T) {
 	out := write(t)
 	page := read(t, out, "album/a/index.html")
 	grid := strings.Index(page, `class="grid"`)
-	desc := strings.Index(page, `<p class="description">Snow.</p>`)
+	desc := strings.Index(page, `<div class="description"><p>Snow.</p></div>`)
 	if grid < 0 || desc < 0 {
 		t.Fatalf("grid at %d, description at %d", grid, desc)
 	}
@@ -340,4 +341,35 @@ func TestAlbumDescriptionBelowGrid(t *testing.T) {
 	}
 	// Album b has no description: no empty paragraph.
 	mustNotContain(t, "album b", read(t, out, "album/b/index.html"), `class="description"`)
+}
+
+func TestParagraphs(t *testing.T) {
+	cases := []struct {
+		in   string
+		want [][]string
+	}{
+		{"", nil},
+		{"   \n\n ", nil},
+		{"One line.", [][]string{{"One line."}}},
+		{"First.\n\nSecond.", [][]string{{"First."}, {"Second."}}},
+		{"Line one\nline two", [][]string{{"Line one", "line two"}}},
+		{"\nA\r\nB\r\n\r\n\n  \nC  \n", [][]string{{"A", "B"}, {"C"}}},
+	}
+	for _, c := range cases {
+		if got := paragraphs(c.in); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("paragraphs(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+// A blank line starts a new paragraph; a single newline is a line break.
+func TestAlbumDescriptionMultiline(t *testing.T) {
+	s := testSite()
+	s.Albums[0].Description = "Three days in <Valhalla>.\n\nWe camped below Lucifer Peak.\nThe smoke cleared."
+	out := t.TempDir()
+	if err := Write(out, s); err != nil {
+		t.Fatal(err)
+	}
+	mustContain(t, "album a", read(t, out, "album/a/index.html"),
+		`<div class="description"><p>Three days in &lt;Valhalla&gt;.</p><p>We camped below Lucifer Peak.<br>The smoke cleared.</p></div>`)
 }
