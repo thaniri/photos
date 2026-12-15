@@ -38,6 +38,8 @@ h1 { margin: 0; font-size: 1.5rem; font-weight: 400; letter-spacing: .02em; colo
   letter-spacing: .04em;
   text-align: center;
 }
+.site-footer a { color: #888; }
+.site-footer a:hover { color: #ddd; }
 
 /* Front page */
 .hero img { width: 100%; height: auto; max-height: 85vh; object-fit: cover; }

@@ -201,6 +201,7 @@ func TestIndexPage(t *testing.T) {
 		`srcset="/img/p1-mobile.jpg 1280w, /img/p1-full.jpg 2560w"`,
 		`href="/album/a/"`, `href="/album/b/"`, `3 photos`, `1 photo<`, `Oct 2026`, `Jan 2025`,
 		`/img/q1-thumb.jpg`, `<div id="overlay"></div>`, "© ",
+		`<a href="https://www.instagram.com/marek_slabicki/" rel="me">Instagram</a>`,
 	)
 	// Albums appear in model order (newest first).
 	if strings.Index(page, `href="/album/a/"`) > strings.Index(page, `href="/album/b/"`) {
