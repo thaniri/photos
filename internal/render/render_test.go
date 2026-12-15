@@ -105,7 +105,7 @@ func TestWriteFileTree(t *testing.T) {
 		"album/a/p2/index.html", "album/a/p2/overlay.html",
 		"album/a/p3/index.html", "album/a/p3/overlay.html",
 		"album/b/q1/index.html", "album/b/q1/overlay.html",
-		"favicon.ico", "favicon-32x32.png", "robots.txt",
+		"robots.txt",
 		"img/keep.jpg", Marker,
 	}
 	for _, f := range want {
@@ -246,10 +246,80 @@ func TestFooter(t *testing.T) {
 	}
 }
 
-func TestFaviconLinked(t *testing.T) {
-	out := write(t)
+// rootDir makes a root_dir with the given files ("dir/" makes a folder).
+func rootDir(t *testing.T, files ...string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for _, f := range files {
+		p := filepath.Join(dir, filepath.FromSlash(f))
+		if strings.HasSuffix(f, "/") {
+			if err := os.MkdirAll(p, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(f), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func TestRootDirCopiedAndIconsLinked(t *testing.T) {
+	s := testSite()
+	s.Config.RootDir = rootDir(t, "favicon.ico", "favicon-32x32.png", "favicon.svg",
+		"apple-touch-icon.png", "humans.txt", ".DS_Store", ".git/config", ".well-known/security.txt", "extra/notes.txt")
+	out := t.TempDir()
+	if err := Write(out, s); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"favicon.ico", "favicon-32x32.png", "favicon.svg", "apple-touch-icon.png",
+		"humans.txt", ".well-known/security.txt", "extra/notes.txt"} {
+		if got := read(t, out, f); got != f {
+			t.Errorf("%s = %q, want the root_dir file", f, got)
+		}
+	}
+	for _, f := range []string{".DS_Store", ".git"} {
+		if _, err := os.Stat(filepath.Join(out, f)); !os.IsNotExist(err) {
+			t.Errorf("hidden %s was copied (err=%v)", f, err)
+		}
+	}
+	links := []string{
+		`<link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32">`,
+		`<link rel="icon" href="/favicon.ico">`,
+		`<link rel="icon" href="/favicon.svg" type="image/svg&#43;xml">`, // html/template escapes the +
+		`<link rel="apple-touch-icon" href="/apple-touch-icon.png">`,
+	}
 	for _, f := range []string{"index.html", "404.html", "album/a/index.html", "album/a/p1/index.html"} {
-		mustContain(t, f, read(t, out, f), `<link rel="icon" href="/favicon.ico"`, `href="/favicon-32x32.png"`)
+		page := read(t, out, f)
+		mustContain(t, f, page, links...)
+		mustNotContain(t, f, page, `href="/humans.txt"`)
+	}
+}
+
+func TestNoRootDirNoIcons(t *testing.T) {
+	out := write(t)
+	mustNotContain(t, "index", read(t, out, "index.html"), `rel="icon"`)
+}
+
+func TestRootDirErrors(t *testing.T) {
+	cases := map[string]string{
+		"missing":       filepath.Join(t.TempDir(), "nope"),
+		"replaces page": rootDir(t, "index.html"),
+		"replaces dir":  rootDir(t, "img/"),
+	}
+	for name, dir := range cases {
+		t.Run(name, func(t *testing.T) {
+			s := testSite()
+			s.Config.RootDir = dir
+			err := Write(t.TempDir(), s)
+			if err == nil || !strings.Contains(err.Error(), "root_dir") {
+				t.Fatalf("err = %v, want a root_dir error", err)
+			}
+		})
 	}
 }
 

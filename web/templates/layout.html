@@ -24,8 +24,9 @@
 <meta name="twitter:card" content="summary_large_image">
 {{- end}}
 {{- end}}
-<link rel="icon" href="/favicon.ico" sizes="16x16">
-<link rel="icon" href="/favicon-32x32.png" type="image/png" sizes="32x32">
+{{- range .Icons}}
+<link rel="{{.Rel}}" href="{{.Href}}"{{with .Type}} type="{{.}}"{{end}}{{with .Sizes}} sizes="{{.}}"{{end}}>
+{{- end}}
 <link rel="stylesheet" href="/static/site.css">
 <script src="/static/htmx.min.js" defer></script>
 <script src="/static/site.js" defer></script>

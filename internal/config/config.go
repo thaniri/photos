@@ -17,11 +17,12 @@ type Site struct {
 	Description string            `toml:"description"` // front page's search/preview text; album fallback
 	BaseURL     string            `toml:"base_url"`
 	BlogURL     string            `toml:"blog_url"`
-	Author      string            `toml:"author"`  // footer copyright holder; no copyright line when empty
-	Links       []Link            `toml:"links"`   // footer links, e.g. social profiles
-	Hero        string            `toml:"hero"`    // "<album-slug>/<FILE.jpg>" or ""
-	Cameras     map[string]string `toml:"cameras"` // "SONY ILCE-7M3" -> "Sony α7 III"
-	Lenses      map[string]string `toml:"lenses"`  // LensModel -> display name
+	Author      string            `toml:"author"`   // footer copyright holder; no copyright line when empty
+	Links       []Link            `toml:"links"`    // footer links, e.g. social profiles
+	RootDir     string            `toml:"root_dir"` // files copied to the site root, e.g. favicons; relative to site.toml
+	Hero        string            `toml:"hero"`     // "<album-slug>/<FILE.jpg>" or ""
+	Cameras     map[string]string `toml:"cameras"`  // "SONY ILCE-7M3" -> "Sony α7 III"
+	Lenses      map[string]string `toml:"lenses"`   // LensModel -> display name
 }
 
 // Link is one footer link, from a [[links]] table.
@@ -39,8 +40,20 @@ func Load(path string) (Site, error) {
 	if s.Source == "" {
 		return Site{}, fmt.Errorf("%s: missing required key \"source\"", path)
 	}
-	if s.Source == "~" || strings.HasPrefix(s.Source, "~/") {
-		s.Source = filepath.Join(os.Getenv("HOME"), s.Source[1:])
+	s.Source = expandHome(s.Source)
+	if s.RootDir != "" {
+		s.RootDir = expandHome(s.RootDir)
+		if !filepath.IsAbs(s.RootDir) {
+			s.RootDir = filepath.Join(filepath.Dir(path), s.RootDir)
+		}
 	}
 	return s, nil
+}
+
+// expandHome turns a leading ~ into $HOME.
+func expandHome(p string) string {
+	if p == "~" || strings.HasPrefix(p, "~/") {
+		return filepath.Join(os.Getenv("HOME"), p[1:])
+	}
+	return p
 }

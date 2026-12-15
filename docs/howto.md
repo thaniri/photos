@@ -23,6 +23,7 @@ go run ./cmd/photos serve        # if it isn't already running: http://localhost
 - [Change the site title](#change-the-site-title)
 - [Change the footer](#change-the-footer)
 - [Change how shared links look](#change-how-shared-links-look)
+- [Change the favicon](#change-the-favicon)
 - [Block or allow a crawler](#block-or-allow-a-crawler)
 - [What the build warnings mean](#what-the-build-warnings-mean)
 
@@ -255,6 +256,25 @@ it, the preview tags are left out.
 
 Apps cache previews, so a change can take a while to show up for a link
 that was already shared.
+
+## Change the favicon
+
+`root_dir` in `site.toml` names a folder (relative to `site.toml`) whose files
+are copied, as they are, to the top of the site:
+
+```toml
+root_dir = "root"
+```
+
+- Files named `favicon.ico`, `favicon*.png`, `favicon*.svg` or
+  `apple-touch-icon*.png` are linked from every page as icons. A size in the
+  name, as in `favicon-32x32.png`, becomes the link's `sizes`.
+- Anything else (`humans.txt`, `.well-known/…`) is copied but not linked.
+- Hidden files such as `.DS_Store` are skipped.
+- A file named like one the build writes (`index.html`, `robots.txt`, `img/`…)
+  stops the build with an error.
+
+Without `root_dir`, the site has no favicon.
 
 ## Block or allow a crawler
 

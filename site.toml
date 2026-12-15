@@ -5,6 +5,7 @@ base_url = "https://photos.thaniri.ca"
 blog_url = "https://thaniri.ca"
 hero     = "valhalla-provincial-park-2026-10-02/DSC01485.jpg"
 author   = "Marek Slabicki"
+root_dir = "root"
 
 [[links]]
 label = "Instagram"

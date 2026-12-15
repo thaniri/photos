@@ -11,6 +11,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 	texttemplate "text/template"
 	"time"
@@ -35,7 +36,11 @@ type page struct {
 	Albums  []*albumView // index
 	Album   *albumView   // album and permalink pages
 	Overlay *photoView   // permalink pages: the overlay rendered open
+	Icons   []icon       // <link> tags for the icons in root_dir
 }
+
+// icon is a <link rel="icon"> (or apple-touch-icon) for a file in root_dir.
+type icon struct{ Rel, Href, Type, Sizes string }
 
 type albumView struct {
 	*site.Album
@@ -203,7 +208,8 @@ func Write(outDir string, s *site.Site) error {
 	if err := copyStatic(outDir); err != nil {
 		return err
 	}
-	if err := copyRoot(outDir); err != nil {
+	icons, err := copyRoot(outDir, s.Config.RootDir)
+	if err != nil {
 		return err
 	}
 
@@ -228,18 +234,18 @@ func Write(outDir string, s *site.Site) error {
 	}
 	if err := writeTemplate(outDir, "index.html", t.index, "layout",
 		page{Site: s, Title: title, Year: year, Path: "/", Share: title, Desc: siteDesc,
-			Preview: preview, Hero: hero, Albums: albums}); err != nil {
+			Preview: preview, Hero: hero, Albums: albums, Icons: icons}); err != nil {
 		return err
 	}
 	if err := writeTemplate(outDir, "404.html", t.notFound, "layout",
-		page{Site: s, Title: "Not found" + suffix, Year: year}); err != nil {
+		page{Site: s, Title: "Not found" + suffix, Year: year, Icons: icons}); err != nil {
 		return err
 	}
 	for _, a := range albums {
 		dir := path.Join("album", a.Slug)
 		albumDesc := firstNonEmpty(summary(firstParagraph(a.Description), descMax), siteDesc)
 		p := page{Site: s, Title: a.Title + suffix, Year: year, Path: a.URL, Share: a.Title,
-			Desc: albumDesc, Preview: a.Cover, Album: a}
+			Desc: albumDesc, Preview: a.Cover, Album: a, Icons: icons}
 		if err := writeTemplate(outDir, path.Join(dir, "index.html"), t.album, "layout", p); err != nil {
 			return err
 		}
@@ -341,23 +347,84 @@ func copyStatic(outDir string) error {
 	})
 }
 
-// copyRoot copies web/root/* to the top of outDir, for files browsers look
-// for at fixed root paths, such as /favicon.ico.
-func copyRoot(outDir string) error {
-	entries, err := fs.ReadDir(web.FS, "root")
-	if err != nil {
-		return err
+// reservedRoot holds the top-level names the build writes itself, which
+// root_dir must not overwrite.
+var reservedRoot = map[string]bool{
+	"index.html": true, "404.html": true, "robots.txt": true, "sitemap.xml": true,
+	"album": true, "img": true, "static": true, Marker: true,
+}
+
+// copyRoot copies every file under dir (site.toml's root_dir) to the same
+// path in outDir, for files served at fixed root paths such as
+// /favicon.ico, and returns <link> tags for the icons at its top level.
+// Hidden files such as .DS_Store are skipped, except under .well-known/.
+// dir "" copies nothing.
+func copyRoot(outDir, dir string) ([]icon, error) {
+	if dir == "" {
+		return nil, nil
 	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, fmt.Errorf("root_dir: %w", err)
+	}
+	var icons []icon
 	for _, e := range entries {
-		b, err := web.FS.ReadFile("root/" + e.Name())
+		if reservedRoot[e.Name()] {
+			return nil, fmt.Errorf("root_dir: %s would replace a file the build writes; rename or remove it", filepath.Join(dir, e.Name()))
+		}
+		if ic, ok := iconFor(e.Name()); ok && !e.IsDir() {
+			icons = append(icons, ic)
+		}
+	}
+	err = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || p == dir {
+			return err
+		}
+		if strings.HasPrefix(d.Name(), ".") && d.Name() != ".well-known" {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(dir, p)
 		if err != nil {
 			return err
 		}
-		if err := writeFile(outDir, e.Name(), b); err != nil {
-			return err
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return fmt.Errorf("root_dir: %w", err)
 		}
+		return writeFile(outDir, filepath.ToSlash(rel), b)
+	})
+	return icons, err
+}
+
+var iconSizes = regexp.MustCompile(`\d+x\d+`)
+
+// iconFor returns the <link> for a root_dir file that is an icon by its
+// name: favicon.ico, favicon*.png, favicon*.svg or apple-touch-icon*.png.
+// Sizes come from an "NxN" in the name, e.g. favicon-32x32.png.
+func iconFor(name string) (icon, bool) {
+	lower := strings.ToLower(name)
+	ext := path.Ext(lower)
+	ic := icon{Rel: "icon", Href: "/" + name, Sizes: iconSizes.FindString(lower)}
+	switch {
+	case strings.HasPrefix(lower, "apple-touch-icon") && ext == ".png":
+		ic.Rel = "apple-touch-icon"
+	case !strings.HasPrefix(lower, "favicon"):
+		return icon{}, false
+	case ext == ".ico":
+	case ext == ".png":
+		ic.Type = "image/png"
+	case ext == ".svg":
+		ic.Type = "image/svg+xml"
+	default:
+		return icon{}, false
 	}
-	return nil
+	return ic, true
 }
 
 // writeRobots renders templates/robots.txt, a plain-text template, with
