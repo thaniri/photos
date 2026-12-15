@@ -151,13 +151,14 @@ credentials come from the usual AWS CLI sources, e.g. `AWS_PROFILE`.
 
 ### One-time AWS setup
 
-Two CloudFormation stacks. Their names, the domain, its hosted zone and the
+Three CloudFormation stacks. Their names, the domain, its hosted zone and the
 region are set in `deploy.env`:
 
 | Stack | Region | Template | Creates |
 |---|---|---|---|
 | `EDGE_STACK_NAME` | `us-east-1` (CloudFront only accepts certificates and web ACLs from there) | `infra/edge.yaml` | ACM certificate, DNS-validated; AWS WAF web ACL that rate-limits each IP address |
 | `STACK_NAME` | `REGION` | `infra/site.yaml` | private S3 bucket that only CloudFront can read, CloudFront, Route 53 A and AAAA records, a $10/month budget alert |
+| `PLAN_STACK_NAME` | `us-east-1` | `infra/plan.yaml` | subscribes the distribution to CloudFront's Free flat-rate plan |
 
 The hosted zone must already exist in Route 53. From the repo root:
 
@@ -182,7 +183,30 @@ aws cloudformation deploy --region "$REGION" --stack-name "$STACK_NAME" \
   --template-file infra/site.yaml \
   --parameter-overrides DomainName="$DOMAIN" HostedZoneId="$zone_id" \
     CertificateArn="$cert_arn" WebAclArn="$web_acl_arn" BudgetAlertEmail=<your email>
+
+distribution_id="$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK_NAME" \
+  --query "Stacks[0].Outputs[?OutputKey=='DistributionId'].OutputValue" --output text)"
+
+aws cloudformation deploy --region us-east-1 --stack-name "$PLAN_STACK_NAME" \
+  --template-file infra/plan.yaml \
+  --parameter-overrides DistributionId="$distribution_id" WebAclArn="$web_acl_arn"
 ```
+
+**The Free flat-rate plan** costs $0 a month and has no overage charges, so
+traffic, scrapers included, can't add to the bill for CloudFront, AWS WAF or
+the requests WAF blocks. It allows 1M requests and 100 GB of transfer a
+month. Those aren't hard limits: AWS keeps serving above them, and only slows
+delivery if usage stays high. Things to know:
+
+- AWS says accounts on the AWS Free Tier can't use flat-rate plans.
+- If the distribution uses something the Free plan doesn't support, creating
+  the plan stack fails and says what. Change `site.yaml`, or skip the plan
+  stack and stay on pay-as-you-go.
+- While subscribed, the web ACL can't be detached from the distribution.
+  To tear everything down, delete the plan stack first, then the site and
+  edge stacks.
+- The plan includes 5 GB of S3 storage credit. S3 requests, and storage
+  above that, are billed as usual: cents a month for a site this size.
 
 Each IP address may make 1,000 requests in 5 minutes; past that, AWS WAF
 blocks it with a 403 until its rate drops. An album page with its thumbnails
@@ -217,7 +241,7 @@ web/static/            site.css, site.js, htmx.min.js (htmx 2.0.4, vendored)
 root/                  files copied to the site root: favicons (root_dir in site.toml)
 docs/                  how-to guide, design and plan
 deploy.env             deployment settings: domain, hosted zone, region, stack names
-infra/                 CloudFormation: edge (us-east-1: certificate, web ACL) and site stacks
+infra/                 CloudFormation: edge and plan (us-east-1) and site stacks
 hack/deploy.sh         build, upload to S3, invalidate CloudFront
 public/                build output (git-ignored)
 ```

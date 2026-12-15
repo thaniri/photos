@@ -1,0 +1,36 @@
+---
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "Subscribes the site's CloudFront distribution and its web ACL to CloudFront's Free flat-rate plan: $0/month, no overage charges. Must be deployed in us-east-1 region, after the edge.yaml and site.yaml stacks."
+Parameters:
+  DistributionId:
+    Type: String
+    Description: 'ID of the CloudFront distribution (DistributionId output of the site.yaml stack)'
+  WebAclArn:
+    Type: String
+    Description: "ARN of the distribution's web ACL (WebAclArn output of the edge.yaml stack)"
+Resources:
+  FlatRatePlan:
+    Type: AWS::PricingPlanManager::Subscription
+    # The Free plan allows 1M requests and 100 GB of transfer a month. Those are not hard
+    # limits: traffic above them is never billed, though AWS may slow delivery if it
+    # stays high. Requests the web ACL blocks don't count towards the allowance.
+    # While subscribed, the web ACL can't be removed from the distribution. Delete this
+    # stack first (cancelling a Free plan takes effect immediately) before deleting the
+    # others.
+    Metadata:
+      cfn-lint:
+        config:
+          # cfn-lint 1.46 doesn't know this resource type yet. It is in CloudFormation's
+          # own us-east-1 schema (aws-pricingplanmanager-subscription.json).
+          ignore_checks: ['E3006']
+    Properties:
+      PlanFamily: 'CloudFront'
+      PlanTier: 'FREE' # A stack update can't change the tier
+      ResourceArns:
+        - !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${DistributionId}'
+        - !Ref WebAclArn
+Outputs:
+  SubscriptionArn:
+    Value: !Ref FlatRatePlan
+  Status:
+    Value: !GetAtt FlatRatePlan.Status
