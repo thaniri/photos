@@ -39,7 +39,12 @@
 {{template "content" .}}
 </main>
 <div id="overlay">{{with .Overlay}}{{template "overlay" .}}{{end}}</div>
-<footer class="site-footer">© {{.Year}} Marek Slabicki · <a href="https://www.instagram.com/marek_slabicki/" rel="me">Instagram</a></footer>
+{{- with .Site.Config}}{{if or .Author .Links}}
+<footer class="site-footer">
+{{- with .Author}}© {{$.Year}} {{.}}{{end}}
+{{- range $i, $l := .Links}}{{if or $i $.Site.Config.Author}} · {{end}}<a href="{{$l.URL}}" rel="me">{{$l.Label}}</a>{{end -}}
+</footer>
+{{- end}}{{end}}
 </body>
 </html>
 {{end}}

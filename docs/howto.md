@@ -21,6 +21,7 @@ go run ./cmd/photos serve        # if it isn't already running: http://localhost
 - [Show a friendly camera or lens name](#show-a-friendly-camera-or-lens-name)
 - [Fix wrong capture dates](#fix-wrong-capture-dates)
 - [Change the site title](#change-the-site-title)
+- [Change the footer](#change-the-footer)
 - [Change how shared links look](#change-how-shared-links-look)
 - [Block or allow a crawler](#block-or-allow-a-crawler)
 - [What the build warnings mean](#what-the-build-warnings-mean)
@@ -220,7 +221,22 @@ from capture dates.
 ## Change the site title
 
 `title` in `site.toml` sets the header (shown in capitals) and the browser tab
-titles. The footer's copyright line is fixed to your name.
+titles.
+
+## Change the footer
+
+The footer shows a copyright line and links, both set in `site.toml`:
+
+```toml
+author = "Jane Doe"          # "© <year> Jane Doe"; leave out for no copyright line
+
+[[links]]                    # one [[links]] block per link, shown in this order
+label = "Mastodon"
+url   = "https://example.social/@jane"
+```
+
+Put the `[[links]]` blocks after the top-level settings and before
+`[cameras]`. With neither `author` nor links, there's no footer.
 
 ## Change how shared links look
 

@@ -4,6 +4,11 @@ description = "Hiking and landscape photography by Marek Slabicki."
 base_url = "https://photos.thaniri.ca"
 blog_url = "https://thaniri.ca"
 hero     = "valhalla-provincial-park-2026-10-02/DSC01485.jpg"
+author   = "Marek Slabicki"
+
+[[links]]
+label = "Instagram"
+url   = "https://www.instagram.com/marek_slabicki/"
 
 [cameras]
 "SONY ILCE-7M3" = "Sony α7 III"

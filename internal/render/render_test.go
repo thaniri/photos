@@ -2,6 +2,7 @@ package render
 
 import (
 	"encoding/xml"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -39,7 +40,8 @@ func testSite() *site.Site {
 	b := &site.Album{Slug: "b", Title: "Older",
 		Date: time.Date(2025, 1, 5, 0, 0, 0, 0, time.UTC), Cover: q1, Photos: []*site.Photo{q1}}
 	return &site.Site{
-		Config: config.Site{Title: "Marek Slabicki", BlogURL: "https://thaniri.ca"},
+		Config: config.Site{Title: "Marek Slabicki", BlogURL: "https://thaniri.ca",
+			Author: "Jane Doe", Links: []config.Link{{Label: "Mastodon", URL: "https://example.social/@jane"}}},
 		Albums: []*site.Album{a, b},
 		Hero:   p1,
 	}
@@ -202,12 +204,45 @@ func TestIndexPage(t *testing.T) {
 		`loading="eager"`, `fetchpriority="high"`,
 		`srcset="/img/p1-mobile.jpg 1280w, /img/p1-full.jpg 2560w"`,
 		`href="/album/a/"`, `href="/album/b/"`, `3 photos`, `1 photo<`, `Oct 2026`, `Jan 2025`,
-		`/img/q1-thumb.jpg`, `<div id="overlay"></div>`, "© ",
-		`<a href="https://www.instagram.com/marek_slabicki/" rel="me">Instagram</a>`,
+		`/img/q1-thumb.jpg`, `<div id="overlay"></div>`,
 	)
 	// Albums appear in model order (newest first).
 	if strings.Index(page, `href="/album/a/"`) > strings.Index(page, `href="/album/b/"`) {
 		t.Error("index: album order not preserved")
+	}
+}
+
+func TestFooter(t *testing.T) {
+	year := fmt.Sprint(time.Now().Year())
+	cases := []struct {
+		name   string
+		author string
+		links  []config.Link
+		want   string // "" = no footer at all
+	}{
+		{"author and links", "Jane Doe",
+			[]config.Link{{Label: "Mastodon", URL: "https://example.social/@jane"}, {Label: "Email", URL: "mailto:jane@example.com"}},
+			`<footer class="site-footer">© ` + year + ` Jane Doe · <a href="https://example.social/@jane" rel="me">Mastodon</a> · <a href="mailto:jane@example.com" rel="me">Email</a></footer>`},
+		{"author only", "Jane Doe", nil, `<footer class="site-footer">© ` + year + ` Jane Doe</footer>`},
+		{"links only", "", []config.Link{{Label: "Mastodon", URL: "https://example.social/@jane"}},
+			`<footer class="site-footer"><a href="https://example.social/@jane" rel="me">Mastodon</a></footer>`},
+		{"neither", "", nil, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s := testSite()
+			s.Config.Author, s.Config.Links = c.author, c.links
+			out := t.TempDir()
+			if err := Write(out, s); err != nil {
+				t.Fatal(err)
+			}
+			page := read(t, out, "index.html")
+			if c.want == "" {
+				mustNotContain(t, "index", page, "<footer")
+				return
+			}
+			mustContain(t, "index", page, c.want)
+		})
 	}
 }
 

@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -33,6 +34,17 @@ func TestLoadReadsCameraMap(t *testing.T) {
 	}
 	if got := s.Cameras["SONY ILCE-7M3"]; got != "Sony α7 III" {
 		t.Errorf("camera = %q", got)
+	}
+}
+
+func TestLoadReadsFooter(t *testing.T) {
+	s, err := Load(write(t, "source = \"/x\"\nauthor = \"Jane Doe\"\n\n[[links]]\nlabel = \"Mastodon\"\nurl = \"https://example.social/@jane\"\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Link{{Label: "Mastodon", URL: "https://example.social/@jane"}}
+	if s.Author != "Jane Doe" || !reflect.DeepEqual(s.Links, want) {
+		t.Errorf("Author = %q, Links = %+v", s.Author, s.Links)
 	}
 }
 
