@@ -7,8 +7,8 @@ server, no database. Everything is built on the laptop into `public/`.
 - How to do everyday things (add an album, captions, covers…): [docs/howto.md](docs/howto.md)
 - Why it's built this way: [the design](docs/superpowers/specs/2026-12-13-photo-portfolio-design.md)
 
-Deploying to AWS (S3 + CloudFront) isn't built yet. For now the site runs on
-localhost only.
+The site is served from S3 + CloudFront at https://photos.thaniri.ca. See
+[Deploying](#deploying).
 
 ## Dev environment
 
@@ -23,7 +23,7 @@ nix develop                      # opens a shell with the tools below
 |---|---|
 | `go` | building and running the `photos` tool, tests |
 | `exiftool` | reading photo metadata, copying the allowed fields onto outputs |
-| `awscli2`, `cfn-lint`, `shellcheck` | the future deploy step |
+| `awscli2`, `cfn-lint`, `shellcheck` | deploying, checking the stacks and the deploy script |
 
 The exact versions are pinned in `flake.lock`. Run `nix flake update` to move
 to newer versions; then run the tests.
@@ -103,6 +103,48 @@ marker file into `public/`, and refuses to build into:
 
 If you delete `public/`, the next build simply recreates it.
 
+## Deploying
+
+```sh
+hack/deploy.sh --dry-run         # build, then show what would be uploaded or deleted
+hack/deploy.sh                   # build, upload, invalidate CloudFront
+```
+
+The script builds, syncs `public/` to the `photos.thaniri.ca` bucket (deleting
+files that are gone locally), then invalidates the CloudFront cache. Images
+are uploaded with `Cache-Control: public, max-age=31536000, immutable` (their
+names change when the photo does); everything else with `max-age=300`. AWS
+credentials come from the usual AWS CLI sources, e.g. `AWS_PROFILE`.
+
+### One-time AWS setup
+
+Two CloudFormation stacks, same pattern as thaniri.ca:
+
+| Stack | Region | Template | Creates |
+|---|---|---|---|
+| `thaniriPhotosCert` | `us-east-1` (CloudFront only accepts certificates from there) | `infra/certificate.yaml` | ACM certificate, DNS-validated |
+| `thaniriPhotos` | `ca-central-1` | `infra/site.yaml` | S3 bucket, CloudFront, Route 53 A and AAAA records |
+
+```sh
+zone_id="$(aws route53 list-hosted-zones-by-name --dns-name thaniri.ca \
+  --query 'HostedZones[0].Id' --output text | cut -d/ -f3)"
+
+aws cloudformation deploy --region us-east-1 --stack-name thaniriPhotosCert \
+  --template-file infra/certificate.yaml \
+  --parameter-overrides DomainName=photos.thaniri.ca HostedZoneId="$zone_id"
+
+cert_arn="$(aws cloudformation describe-stacks --region us-east-1 \
+  --stack-name thaniriPhotosCert \
+  --query "Stacks[0].Outputs[?OutputKey=='CertificateArn'].OutputValue" --output text)"
+
+aws cloudformation deploy --region ca-central-1 --stack-name thaniriPhotos \
+  --template-file infra/site.yaml \
+  --parameter-overrides HostedZoneId="$zone_id" CertificateArn="$cert_arn"
+```
+
+The CloudFront distribution takes a while to create. Check the templates
+with `cfn-lint infra/*.yaml` before changing a stack.
+
 ## Repo layout
 
 ```
@@ -120,6 +162,8 @@ web/templates/         page templates (layout, front page, album, overlay, 404) 
 web/static/            site.css, site.js, htmx.min.js (htmx 2.0.4, vendored)
 web/root/              files served at the site root: favicons (copied from thaniri.ca)
 docs/                  how-to guide, design and plan
+infra/                 CloudFormation: certificate (us-east-1) and site (ca-central-1) stacks
+hack/deploy.sh         build, upload to S3, invalidate CloudFront
 public/                build output (git-ignored)
 ```
 
