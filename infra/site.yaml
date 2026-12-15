@@ -1,6 +1,6 @@
 ---
 AWSTemplateFormatVersion: "2010-09-09"
-Description: "Creates the S3 bucket, CloudFront distribution and DNS records for a static photo site. Deploy in the bucket's region after the certificate.yaml stack has been deployed in us-east-1."
+Description: "Creates the private S3 bucket, CloudFront distribution and DNS records for a static photo site. Deploy in the bucket's region after the certificate.yaml stack has been deployed in us-east-1."
 Parameters:
   DomainName:
     Type: String
@@ -22,29 +22,77 @@ Parameters:
 Resources:
   S3Bucket:
     Type: AWS::S3::Bucket
-    # The S3 bucket that contains the built site (public/)
+    # The S3 bucket that contains the built site (public/). Private: only CloudFront can read it.
     Properties:
       BucketName: !Ref DomainName
-      WebsiteConfiguration:
-        IndexDocument: 'index.html'
-        ErrorDocument: '404.html'
-      PublicAccessBlockConfiguration: # Allow a public bucket policy, but keep blocking public ACLs
+      PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         IgnorePublicAcls: true
-        BlockPublicPolicy: false
-        RestrictPublicBuckets: false
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
   S3BucketPolicy:
     Type: AWS::S3::BucketPolicy
-    # Allows the public to read the contents of S3Bucket
+    # Lets this stack's CloudFront distribution, and nothing else, read S3Bucket
     Properties:
       Bucket: !Ref S3Bucket
       PolicyDocument:
         Statement:
-          - Action:
-              - "s3:GetObject"
-            Effect: "Allow"
-            Resource: !Join ['', ["arn:aws:s3:::", !Ref S3Bucket, "/*"]]
-            Principal: '*'
+          - Action: 's3:GetObject'
+            Effect: 'Allow'
+            Resource: !Sub '${S3Bucket.Arn}/*'
+            Principal:
+              Service: 'cloudfront.amazonaws.com'
+            Condition:
+              StringEquals:
+                'AWS:SourceArn': !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${CDNDistribution}'
+          # With ListBucket, S3 answers a missing key with 404 rather than 403. CloudFront
+          # never forwards query strings here, so it can't be used to list the bucket.
+          - Action: 's3:ListBucket'
+            Effect: 'Allow'
+            Resource: !GetAtt S3Bucket.Arn
+            Principal:
+              Service: 'cloudfront.amazonaws.com'
+            Condition:
+              StringEquals:
+                'AWS:SourceArn': !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${CDNDistribution}'
+  OriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    # CloudFront signs its requests to S3Bucket, which the bucket policy requires
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub '${AWS::StackName}-s3'
+        OriginAccessControlOriginType: 's3'
+        SigningBehavior: 'always'
+        SigningProtocol: 'sigv4'
+  IndexRewriteFunction:
+    Type: AWS::CloudFront::Function
+    # The S3 REST endpoint has no index documents, so this does what the S3 website
+    # endpoint would: /some/path/ serves /some/path/index.html, and /some/path
+    # (no file extension) redirects to /some/path/.
+    Properties:
+      Name: !Sub '${AWS::StackName}-index-rewrite'
+      AutoPublish: true
+      FunctionConfig:
+        Comment: 'Serve index.html for directory URLs'
+        Runtime: 'cloudfront-js-2.0'
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          var uri = request.uri;
+          if (uri.endsWith('/')) {
+            request.uri = uri + 'index.html';
+            return request;
+          }
+          var last = uri.substring(uri.lastIndexOf('/') + 1);
+          if (last.indexOf('.') === -1) {
+            return {
+              statusCode: 301,
+              statusDescription: 'Moved Permanently',
+              headers: { location: { value: uri + '/' } }
+            };
+          }
+          return request;
+        }
   CDNDistribution: # This resource takes a long time to finish
     Type: AWS::CloudFront::Distribution
     # Creates a CloudFront Distribution which serves content from S3Bucket
@@ -60,29 +108,27 @@ Resources:
           SslSupportMethod: 'sni-only'
           MinimumProtocolVersion: 'TLSv1.2_2021'
         Origins:
-          - Id: 'S3Website'
-            # S3 website endpoint (not the REST endpoint) so that /some/path/ resolves to /some/path/index.html
-            DomainName: !Select [2, !Split ['/', !GetAtt S3Bucket.WebsiteURL]]
-            CustomOriginConfig:
-              OriginProtocolPolicy: 'http-only' # S3 website endpoints do not support HTTPS
+          - Id: 'S3'
+            # The bucket's REST endpoint over HTTPS, signed with OriginAccessControl
+            DomainName: !GetAtt S3Bucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt OriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: '' # Empty: OAC replaces the legacy origin access identity
         HttpVersion: 'http2and3' # HTTP/3 (QUIC) for clients that support it, else HTTP/2
         IPV6Enabled: true
         PriceClass: 'PriceClass_100' # EU and NA edge nodes only
         DefaultCacheBehavior:
-          TargetOriginId: 'S3Website'
+          TargetOriginId: 'S3'
           ViewerProtocolPolicy: 'redirect-to-https'
           # AWS managed "CachingOptimized" policy: no query strings, cookies or headers
           # in the cache key, and TTLs taken from the objects' Cache-Control headers
           # (set per path by hack/deploy.sh).
           CachePolicyId: '658327ea-f89d-4fab-a63d-7e88639e58f6'
           Compress: true
+          FunctionAssociations:
+            - EventType: 'viewer-request'
+              FunctionARN: !GetAtt IndexRewriteFunction.FunctionMetadata.FunctionARN
         CustomErrorResponses:
-          # Without s3:ListBucket, the website endpoint answers a missing key with 403
-          # rather than 404, so both are turned into the site's 404 page.
-          - ErrorCode: 403
-            ResponseCode: 404
-            ResponsePagePath: '/404.html'
-            ErrorCachingMinTTL: 60
           - ErrorCode: 404
             ResponseCode: 404
             ResponsePagePath: '/404.html'

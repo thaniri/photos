@@ -157,7 +157,7 @@ region are set in `deploy.env`:
 | Stack | Region | Template | Creates |
 |---|---|---|---|
 | `CERT_STACK_NAME` | `us-east-1` (CloudFront only accepts certificates from there) | `infra/certificate.yaml` | ACM certificate, DNS-validated |
-| `STACK_NAME` | `REGION` | `infra/site.yaml` | S3 bucket, CloudFront, Route 53 A and AAAA records, a $10/month budget alert |
+| `STACK_NAME` | `REGION` | `infra/site.yaml` | private S3 bucket that only CloudFront can read, CloudFront, Route 53 A and AAAA records, a $10/month budget alert |
 
 The hosted zone must already exist in Route 53. From the repo root:
 
