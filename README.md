@@ -144,84 +144,24 @@ hack/deploy.sh                   # build, upload, invalidate CloudFront
 
 The script builds, syncs `public/` to the bucket named after `DOMAIN` in
 `deploy.env` (deleting files that are gone locally), then invalidates the
-CloudFront cache. Images
-are uploaded with `Cache-Control: public, max-age=31536000, immutable` (their
+CloudFront cache. Images are uploaded with `Cache-Control: public, max-age=31536000, immutable` (their
 names change when the photo does); everything else with `max-age=300`. AWS
 credentials come from the usual AWS CLI sources, e.g. `AWS_PROFILE`.
 
 ### One-time AWS setup
 
-Three CloudFormation stacks. Their names, the domain, its hosted zone and the
-region are set in `deploy.env`:
+Three CloudFormation stacks, configured by `deploy.env`:
 
 | Stack | Region | Template | Creates |
 |---|---|---|---|
-| `EDGE_STACK_NAME` | `us-east-1` (CloudFront only accepts certificates and web ACLs from there) | `infra/edge.yaml` | ACM certificate, DNS-validated; AWS WAF web ACL that rate-limits each IP address |
-| `STACK_NAME` | `REGION` | `infra/site.yaml` | private S3 bucket that only CloudFront can read, CloudFront, Route 53 A and AAAA records, a $10/month budget alert |
+| `EDGE_STACK_NAME` | `us-east-1` | `infra/edge.yaml` | TLS certificate; AWS WAF web ACL that rate-limits each IP address |
+| `STACK_NAME` | `REGION` | `infra/site.yaml` | private S3 bucket that only CloudFront can read, CloudFront, DNS records, a $10/month budget alert |
 | `PLAN_STACK_NAME` | `us-east-1` | `infra/plan.yaml` | subscribes the distribution to CloudFront's Free flat-rate plan |
 
-The hosted zone must already exist in Route 53. From the repo root:
-
-```sh
-. ./deploy.env
-
-zone_id="$(aws route53 list-hosted-zones-by-name --dns-name "$HOSTED_ZONE" \
-  --query 'HostedZones[0].Id' --output text | cut -d/ -f3)"
-
-aws cloudformation deploy --region us-east-1 --stack-name "$EDGE_STACK_NAME" \
-  --template-file infra/edge.yaml \
-  --parameter-overrides DomainName="$DOMAIN" HostedZoneId="$zone_id"
-
-edge_output() {
-  aws cloudformation describe-stacks --region us-east-1 --stack-name "$EDGE_STACK_NAME" \
-    --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
-}
-cert_arn="$(edge_output CertificateArn)"
-web_acl_arn="$(edge_output WebAclArn)"
-
-aws cloudformation deploy --region "$REGION" --stack-name "$STACK_NAME" \
-  --template-file infra/site.yaml \
-  --parameter-overrides DomainName="$DOMAIN" HostedZoneId="$zone_id" \
-    CertificateArn="$cert_arn" WebAclArn="$web_acl_arn" BudgetAlertEmail=<your email>
-
-distribution_id="$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK_NAME" \
-  --query "Stacks[0].Outputs[?OutputKey=='DistributionId'].OutputValue" --output text)"
-
-aws cloudformation deploy --region us-east-1 --stack-name "$PLAN_STACK_NAME" \
-  --template-file infra/plan.yaml \
-  --parameter-overrides DistributionId="$distribution_id" WebAclArn="$web_acl_arn"
-```
-
-**The Free flat-rate plan** costs $0 a month and has no overage charges, so
-traffic, scrapers included, can't add to the bill for CloudFront, AWS WAF or
-the requests WAF blocks. It allows 1M requests and 100 GB of transfer a
-month. Those aren't hard limits: AWS keeps serving above them, and only slows
-delivery if usage stays high. Things to know:
-
-- AWS says accounts on the AWS Free Tier can't use flat-rate plans.
-- If the distribution uses something the Free plan doesn't support, creating
-  the plan stack fails and says what. Change `site.yaml`, or skip the plan
-  stack and stay on pay-as-you-go.
-- While subscribed, the web ACL can't be detached from the distribution.
-  To tear everything down, delete the plan stack first, then the site and
-  edge stacks.
-- The plan includes 5 GB of S3 storage credit. S3 requests, and storage
-  above that, are billed as usual: cents a month for a site this size.
-
-Each IP address may make 1,000 requests in 5 minutes; past that, AWS WAF
-blocks it with a 403 until its rate drops. An album page with its thumbnails
-is about 30 requests, so visitors never get near it. Change it with
-`RateLimitPerIP=<n>` in the edge stack's `--parameter-overrides`.
-
-The budget covers the whole AWS account, not just this site. It emails
-`BudgetAlertEmail` when the month's spend passes 80% of $10, or is forecast to
-pass $10. Change the amount with `MonthlyBudgetUSD=<n>` in the same
-`--parameter-overrides`. On later stack updates, `aws cloudformation deploy`
-keeps the parameter values you passed before, so you only list the ones you
-change.
-
-The CloudFront distribution takes a while to create. Check the templates
-with `cfn-lint infra/*.yaml` before changing a stack.
+[docs/deploying.md](docs/deploying.md) walks through creating them, the
+first upload, checking the live site, changing the stacks later, and
+removing everything. Check the templates with `cfn-lint infra/*.yaml`
+before changing a stack.
 
 ## Repo layout
 
@@ -239,7 +179,7 @@ internal/render/       writes the HTML from the templates
 web/templates/         page templates (layout, front page, album, overlay, 404) and robots.txt
 web/static/            site.css, site.js, htmx.min.js (htmx 2.0.4, vendored)
 root/                  files copied to the site root: favicons (root_dir in site.toml)
-docs/                  how-to guide, design and plan
+docs/                  how-to guide, deployment guide, design and plan
 deploy.env             deployment settings: domain, hosted zone, region, stack names
 infra/                 CloudFormation: edge and plan (us-east-1) and site stacks
 hack/deploy.sh         build, upload to S3, invalidate CloudFront
