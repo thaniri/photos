@@ -70,6 +70,13 @@ func TestBuildEndToEnd(t *testing.T) {
 	if got, want := stdout.String(), "built 1 albums, 3 photos (3 processed, 0 cached, 1 pruned)\n"; got != want {
 		t.Errorf("summary = %q, want %q", got, want)
 	}
+	// The fixture has no base_url: the build says what that costs.
+	if !strings.Contains(stderr.String(), "warning: site.toml has no base_url, so there is no sitemap.xml") {
+		t.Errorf("stderr = %q, want a base_url warning", stderr.String())
+	}
+	if _, err := os.Stat(filepath.Join(out, "sitemap.xml")); !os.IsNotExist(err) {
+		t.Errorf("sitemap.xml written without base_url (err=%v)", err)
+	}
 	for _, f := range []string{"index.html", "404.html", "static/site.css",
 		"album/trip-2026-10-02/index.html", "album/trip-2026-10-02/b-2/overlay.html"} {
 		if _, err := os.Stat(filepath.Join(out, f)); err != nil {
@@ -232,6 +239,73 @@ func TestBuildDuplicateFolderNamesBothFiles(t *testing.T) {
 	for _, want := range []string{"copy.toml", "trip-2026-10-02.toml"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("err %q lacks %q", err, want)
+		}
+	}
+}
+
+// Every build rewrites sitemap.xml from the album files: a new album
+// appears in it, a removed one disappears, with nothing else to run.
+func TestBuildKeepsSitemapCurrent(t *testing.T) {
+	cfgPath, albumsDir, out, _ := buildFixture(t)
+	cfg, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A top-level key, so it must come before the [cameras] table.
+	fixed := strings.Replace(string(cfg), "[cameras]", "base_url = \"https://photos.example\"\n[cameras]", 1)
+	if err := os.WriteFile(cfgPath, []byte(fixed), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	build := func() string {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		if err := runBuild(cfgPath, albumsDir, out, &stdout, &stderr); err != nil {
+			t.Fatalf("build: %v\nstderr: %s", err, stderr.String())
+		}
+		if strings.Contains(stderr.String(), "base_url") {
+			t.Errorf("unexpected base_url warning: %s", stderr.String())
+		}
+		b, err := os.ReadFile(filepath.Join(out, "sitemap.xml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	const trip = "<loc>https://photos.example/album/trip-2026-10-02/</loc>"
+	const hike = "<loc>https://photos.example/album/hike-2026-11-01/</loc>"
+
+	sm := build()
+	mustHave(t, sm, trip, "<loc>https://photos.example/album/trip-2026-10-02/b-2/</loc>")
+	if strings.Contains(sm, hike) {
+		t.Fatal("hike album in the sitemap before it exists")
+	}
+
+	// Add an album the way new-album does, then build.
+	src := filepath.Join(filepath.Dir(cfgPath), "src", "Hike 2026-11-01")
+	testutil.WriteJPEG(t, filepath.Join(src, "H.jpg"), 800, 600)
+	var nout bytes.Buffer
+	if err := newAlbum(cfgPath, albumsDir, "Hike 2026-11-01", &nout); err != nil {
+		t.Fatal(err)
+	}
+	sm = build()
+	mustHave(t, sm, trip, hike, "<loc>https://photos.example/album/hike-2026-11-01/h/</loc>")
+
+	// Remove the first album, then build.
+	if err := os.Remove(filepath.Join(albumsDir, "trip-2026-10-02.toml")); err != nil {
+		t.Fatal(err)
+	}
+	sm = build()
+	mustHave(t, sm, hike)
+	if strings.Contains(sm, "trip-2026-10-02") {
+		t.Errorf("removed album still in the sitemap:\n%s", sm)
+	}
+}
+
+func mustHave(t *testing.T, s string, subs ...string) {
+	t.Helper()
+	for _, sub := range subs {
+		if !strings.Contains(s, sub) {
+			t.Errorf("sitemap.xml missing %q:\n%s", sub, s)
 		}
 	}
 }

@@ -57,6 +57,9 @@ func TestNewAlbumReusesRenamedFile(t *testing.T) {
 	if !strings.Contains(out.String(), "trip.toml: 4 photos added") {
 		t.Errorf("output = %q, want it to name trip.toml with 4 photos added", out.String())
 	}
+	if !strings.Contains(out.String(), "run photos build to update the pages and sitemap.xml") {
+		t.Errorf("output = %q, want a reminder to build", out.String())
+	}
 	b, err := os.ReadFile(renamed)
 	if err != nil || !strings.Contains(string(b), `[photos."D.jpg"]`) {
 		t.Errorf("renamed file not updated: %v\n%s", err, b)

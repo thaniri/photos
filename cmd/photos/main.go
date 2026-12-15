@@ -164,6 +164,10 @@ func runBuild(cfgPath, albumsDir, outDir string, stdout, stderr io.Writer) error
 	if err != nil {
 		return err
 	}
+	if cfg.BaseURL == "" {
+		// sitemap.xml and link previews need absolute URLs.
+		fmt.Fprintf(stderr, "warning: %s has no base_url, so there is no sitemap.xml and shared links have no preview\n", filepath.Base(cfgPath))
+	}
 	if err := render.Write(outDir, s); err != nil {
 		return err
 	}
@@ -323,5 +327,6 @@ func newAlbum(configPath, albumsDir, arg string, stdout io.Writer) error {
 		return err
 	}
 	fmt.Fprintf(stdout, "%s: %d photos added\n", filepath.ToSlash(filepath.Join(filepath.Base(albumsDir), filepath.Base(path))), added)
+	fmt.Fprintln(stdout, "Nothing is published yet: run photos build to update the pages and sitemap.xml.")
 	return nil
 }

@@ -40,7 +40,9 @@ go run ./cmd/photos serve        # if it isn't already running: http://localhost
    This writes `albums/lofoten-2026-08-15.toml`, listing every photo with blank
    `title`, `caption` and `alt` lines.
 3. **Fill in what you want.** Everything is optional; see the next two sections.
-4. **Build and check** at http://localhost:8080/.
+4. **Build and check** at http://localhost:8080/. `new-album` only writes the
+   album file; the build is what adds the album's pages and puts them in
+   `sitemap.xml`.
 5. **Commit the album file:**
    ```sh
    git add albums/lofoten-2026-08-15.toml
@@ -163,12 +165,13 @@ build.
 - **Export folder:** rename the folder in Finder, then update the album file's
   `folder` line to match. Keep the date at the end so the album keeps its date.
 
-Photos aren't reprocessed after any rename.
+Then build: the pages and `sitemap.xml` move to the new URL. Photos aren't
+reprocessed after any rename.
 
 ## Remove an album
 
 Delete its file from `albums/` and build. Its pages and images are removed
-from `public/`. Your exports aren't touched. If `hero` pointed into that
+from `public/`, and its pages from `sitemap.xml`. Your exports aren't touched. If `hero` pointed into that
 album, change it first.
 
 ## Show a friendly camera or lens name
@@ -259,3 +262,4 @@ sitemap.
 | `[photos] entry "X" matches no photo` | Remove the section, or fix the filename typo |
 | `has no capture date` | That photo is ordered by file date instead. Usually safe to ignore. |
 | `has no exposure fields` | The shooting-details line is left out for that photo |
+| `site.toml has no base_url` | Add `base_url = "https://photos.thaniri.ca"`; without it there's no sitemap and no link previews |

@@ -71,8 +71,11 @@ Each command accepts `-h`. The flags you might use:
      colour profile
    - thumbnails get only the colour profile
    - GPS, location, keywords, serial numbers and so on are never copied
-5. Writes the HTML pages, then deletes images that are no longer used
-   (`pruned`).
+5. Writes the HTML pages, `robots.txt` and `sitemap.xml`, then deletes images
+   that are no longer used (`pruned`). Every page and the sitemap are written
+   fresh from the album files on every build, so adding, renaming or removing
+   an album only ever needs a build. Without `base_url` in `site.toml` there's
+   no sitemap, and the build warns.
 
 It ends with a summary like:
 
