@@ -1,4 +1,4 @@
-{{define "overlay"}}<div class="overlay" data-album="{{.Album.URL}}" data-preload="{{.Preload}}">
+{{define "overlay"}}<div class="overlay" role="dialog" aria-modal="true" aria-label="Photo" tabindex="-1" data-album="{{.Album.URL}}" data-url="{{.URL}}" data-preload="{{.Preload}}">
 <figure>
 <img src="{{.Mobile.URL}}" srcset="{{.Srcset}}" sizes="100vw" width="{{.Mobile.W}}" height="{{.Mobile.H}}" alt="{{.Alt}}">
 {{- if or .Title .Caption .ExifLine}}

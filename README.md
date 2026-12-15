@@ -145,8 +145,8 @@ none of it reaches the outputs. Keep them passing.
   thaniri.ca. There are no web fonts and no CSS framework.
 - **Page structure:** `web/templates/*.html`. They use Go's `html/template`,
   which escapes captions and titles automatically.
-- **Overlay behaviour** (arrow keys, swipe, Esc, preloading):
-  `web/static/site.js`. It's about 100 lines of plain JavaScript on top of
+- **Overlay behaviour** (arrow keys, swipe, Esc, preloading, keyboard focus):
+  `web/static/site.js`. It's about 120 lines of plain JavaScript on top of
   htmx.
 - **Image sizes or quality:** `internal/pipeline` and `internal/imaging`.
   When you change how images are produced, bump `pipeline.Version` so every

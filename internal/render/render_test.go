@@ -304,10 +304,11 @@ func TestHtmxAttributes(t *testing.T) {
 func TestSiteJS(t *testing.T) {
 	out := write(t)
 	js := read(t, out, "static/site.js")
-	if n := strings.Count(js, "\n"); n >= 110 {
-		t.Errorf("static/site.js is %d lines, want under 110", n)
+	if n := strings.Count(js, "\n"); n >= 130 {
+		t.Errorf("static/site.js is %d lines, want under 130", n)
 	}
-	mustContain(t, "site.js", js, "overlay-open", "htmx:pushedIntoHistory", "htmx:historyRestore", "data-preload")
+	mustContain(t, "site.js", js, "overlay-open", "htmx:pushedIntoHistory", "htmx:historyRestore", "data-preload",
+		".inert = open", ".focus()")
 }
 
 // Alt text is its own field: the visible title and caption are never
@@ -512,4 +513,13 @@ func TestSitemapNeedsBaseURL(t *testing.T) {
 		t.Errorf("sitemap.xml written without base_url (err=%v)", err)
 	}
 	mustNotContain(t, "robots.txt", read(t, out, "robots.txt"), "Sitemap:")
+}
+
+// The open photo is a modal dialog that can take focus, and knows its own
+// URL so site.js can return focus to its grid cell on close.
+func TestOverlayIsDialog(t *testing.T) {
+	out := write(t)
+	want := `<div class="overlay" role="dialog" aria-modal="true" aria-label="Photo" tabindex="-1" data-album="/album/a/" data-url="/album/a/p2/"`
+	mustContain(t, "p2 overlay.html", read(t, out, "album/a/p2/overlay.html"), want)
+	mustContain(t, "p2 index.html", read(t, out, "album/a/p2/index.html"), want)
 }

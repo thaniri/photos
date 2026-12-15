@@ -7,15 +7,32 @@
   // Set between history.back() and its popstate, so a second Esc or ✕
   // in that window does not go back twice.
   var closing = false;
+  // Focus: wasOpen and lastURL find the grid photo to return to on close;
+  // navDir keeps focus on the arrow that was used to change photo.
+  var wasOpen = false, lastURL = null, navDir = null;
 
   function container() { return document.getElementById("overlay"); }
   function panel() { return document.querySelector("#overlay .overlay"); }
 
   // Keep body.overlay-open in step with #overlay. A restored history
   // snapshot only replaces the body's contents, never its class.
+  // While the overlay is open the rest of the page is inert, so Tab and
+  // screen readers stay inside it; focus moves in, and back on close.
   function sync() {
-    var c = container();
-    document.body.classList.toggle("overlay-open", !!(c && c.children.length));
+    var c = container(), p = panel(), open = !!(c && c.children.length);
+    document.body.classList.toggle("overlay-open", open);
+    Array.prototype.forEach.call(document.body.children, function (el) {
+      if (el !== c) el.inert = open;
+    });
+    if (open && p) {
+      lastURL = p.dataset.url;
+      (navDir && p.querySelector('[data-nav="' + navDir + '"]') || p).focus();
+    } else if (wasOpen && lastURL) {
+      var cell = document.querySelector('.grid a[href="' + lastURL + '"]');
+      if (cell) cell.focus();
+    }
+    navDir = null;
+    wasOpen = open;
   }
 
   function preload() {
@@ -42,7 +59,7 @@
 
   function nav(dir) {
     var a = document.querySelector('#overlay [data-nav="' + dir + '"]');
-    if (a) a.click();
+    if (a) { navDir = dir; a.click(); }
   }
 
   function modified(e) { return e.ctrlKey || e.metaKey || e.altKey || e.shiftKey; }
@@ -67,6 +84,8 @@
       if (e.target.closest("a[hx-get]")) e.stopPropagation();
       return;
     }
+    var arrow = e.target.closest("#overlay [data-nav]");
+    if (arrow) navDir = arrow.dataset.nav;
     if (e.button !== 0 || !e.target.closest("#overlay .close")) return;
     e.preventDefault();
     e.stopPropagation();
