@@ -1,5 +1,5 @@
 {
-  description = "Development environment for the photos.thaniri.ca portfolio generator";
+  description = "Development environment for the photos static site generator";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";

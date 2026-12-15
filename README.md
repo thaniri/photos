@@ -110,40 +110,46 @@ hack/deploy.sh --dry-run         # build, then show what would be uploaded or de
 hack/deploy.sh                   # build, upload, invalidate CloudFront
 ```
 
-The script builds, syncs `public/` to the `photos.thaniri.ca` bucket (deleting
-files that are gone locally), then invalidates the CloudFront cache. Images
+The script builds, syncs `public/` to the bucket named after `DOMAIN` in
+`deploy.env` (deleting files that are gone locally), then invalidates the
+CloudFront cache. Images
 are uploaded with `Cache-Control: public, max-age=31536000, immutable` (their
 names change when the photo does); everything else with `max-age=300`. AWS
 credentials come from the usual AWS CLI sources, e.g. `AWS_PROFILE`.
 
 ### One-time AWS setup
 
-Two CloudFormation stacks, same pattern as thaniri.ca:
+Two CloudFormation stacks. Their names, the domain, its hosted zone and the
+region are set in `deploy.env`:
 
 | Stack | Region | Template | Creates |
 |---|---|---|---|
-| `thaniriPhotosCert` | `us-east-1` (CloudFront only accepts certificates from there) | `infra/certificate.yaml` | ACM certificate, DNS-validated |
-| `thaniriPhotos` | `ca-central-1` | `infra/site.yaml` | S3 bucket, CloudFront, Route 53 A and AAAA records, a $10/month budget alert |
+| `CERT_STACK_NAME` | `us-east-1` (CloudFront only accepts certificates from there) | `infra/certificate.yaml` | ACM certificate, DNS-validated |
+| `STACK_NAME` | `REGION` | `infra/site.yaml` | S3 bucket, CloudFront, Route 53 A and AAAA records, a $10/month budget alert |
+
+The hosted zone must already exist in Route 53. From the repo root:
 
 ```sh
-zone_id="$(aws route53 list-hosted-zones-by-name --dns-name thaniri.ca \
+. ./deploy.env
+
+zone_id="$(aws route53 list-hosted-zones-by-name --dns-name "$HOSTED_ZONE" \
   --query 'HostedZones[0].Id' --output text | cut -d/ -f3)"
 
-aws cloudformation deploy --region us-east-1 --stack-name thaniriPhotosCert \
+aws cloudformation deploy --region us-east-1 --stack-name "$CERT_STACK_NAME" \
   --template-file infra/certificate.yaml \
-  --parameter-overrides DomainName=photos.thaniri.ca HostedZoneId="$zone_id"
+  --parameter-overrides DomainName="$DOMAIN" HostedZoneId="$zone_id"
 
 cert_arn="$(aws cloudformation describe-stacks --region us-east-1 \
-  --stack-name thaniriPhotosCert \
+  --stack-name "$CERT_STACK_NAME" \
   --query "Stacks[0].Outputs[?OutputKey=='CertificateArn'].OutputValue" --output text)"
 
-aws cloudformation deploy --region ca-central-1 --stack-name thaniriPhotos \
+aws cloudformation deploy --region "$REGION" --stack-name "$STACK_NAME" \
   --template-file infra/site.yaml \
-  --parameter-overrides HostedZoneId="$zone_id" CertificateArn="$cert_arn" \
-    BudgetAlertEmail=<your email>
+  --parameter-overrides DomainName="$DOMAIN" HostedZoneId="$zone_id" \
+    CertificateArn="$cert_arn" BudgetAlertEmail=<your email>
 ```
 
-The budget covers the whole AWS account, blog included. It emails
+The budget covers the whole AWS account, not just this site. It emails
 `BudgetAlertEmail` when the month's spend passes 80% of $10, or is forecast to
 pass $10. Change the amount with `MonthlyBudgetUSD=<n>` in the same
 `--parameter-overrides`. On later stack updates, `aws cloudformation deploy`
@@ -170,6 +176,7 @@ web/templates/         page templates (layout, front page, album, overlay, 404) 
 web/static/            site.css, site.js, htmx.min.js (htmx 2.0.4, vendored)
 root/                  files copied to the site root: favicons (root_dir in site.toml)
 docs/                  how-to guide, design and plan
+deploy.env             deployment settings: domain, hosted zone, region, stack names
 infra/                 CloudFormation: certificate (us-east-1) and site (ca-central-1) stacks
 hack/deploy.sh         build, upload to S3, invalidate CloudFront
 public/                build output (git-ignored)

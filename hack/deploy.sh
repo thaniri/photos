@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Build the photo site and upload it to the photos.thaniri.ca S3 bucket,
-# then invalidate the CloudFront cache so the new content is served.
+# Build the photo site and upload it to its S3 bucket, then invalidate the
+# CloudFront cache so the new content is served.
 #
 # Usage: hack/deploy.sh [--dry-run]
 #
@@ -12,15 +12,33 @@
 #   img/*        public, max-age=31536000, immutable   (file names contain a content hash)
 #   everything   public, max-age=300                   (HTML, fragments, css/js, robots, sitemap)
 #
-# Overridable with environment variables:
-#   BUCKET      S3 bucket to upload to        (default: photos.thaniri.ca)
-#   REGION      region of the bucket          (default: ca-central-1)
-#   STACK_NAME  site CloudFormation stack     (default: thaniriPhotos)
+# Settings come from deploy.env at the repo root:
+#   DOMAIN      the site's domain, also the S3 bucket's name
+#   REGION      region of the bucket and the site stack
+#   STACK_NAME  site CloudFormation stack (infra/site.yaml)
+# Environment variables of the same names override it, and BUCKET overrides
+# the bucket name.
 set -euo pipefail
 
-BUCKET="${BUCKET:-photos.thaniri.ca}"
-REGION="${REGION:-ca-central-1}"
-STACK_NAME="${STACK_NAME:-thaniriPhotos}"
+repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# Values from the environment win over deploy.env.
+env_domain="${DOMAIN:-}" env_region="${REGION:-}" env_stack="${STACK_NAME:-}"
+if [[ -f "$repo_root/deploy.env" ]]; then
+  # deploy.env holds plain VAR=value settings; nothing for shellcheck to follow.
+  # shellcheck source=/dev/null
+  source "$repo_root/deploy.env"
+fi
+DOMAIN="${env_domain:-${DOMAIN:-}}"
+REGION="${env_region:-${REGION:-}}"
+STACK_NAME="${env_stack:-${STACK_NAME:-}}"
+BUCKET="${BUCKET:-$DOMAIN}"
+for setting in DOMAIN REGION STACK_NAME; do
+  if [[ -z "${!setting}" ]]; then
+    echo "$setting is not set: add it to deploy.env" >&2
+    exit 2
+  fi
+done
 
 dry_run=false
 case "${1:-}" in
@@ -29,7 +47,6 @@ case "${1:-}" in
   *) echo "Usage: $0 [--dry-run]" >&2; exit 2 ;;
 esac
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
 if ! command -v go >/dev/null || ! command -v exiftool >/dev/null || ! command -v aws >/dev/null; then
@@ -78,4 +95,4 @@ aws cloudfront create-invalidation \
   --query Invalidation.Id \
   --output text
 
-echo "==> Deployed to https://$BUCKET/"
+echo "==> Deployed to https://$DOMAIN/"

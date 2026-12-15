@@ -1,13 +1,13 @@
 ---
 AWSTemplateFormatVersion: "2010-09-09"
-Description: "Creates the S3 bucket, CloudFront distribution and DNS records for photos.thaniri.ca. Deploy in ca-central-1 region after the certificate.yaml stack has been deployed in us-east-1."
+Description: "Creates the S3 bucket, CloudFront distribution and DNS records for a static photo site. Deploy in the bucket's region after the certificate.yaml stack has been deployed in us-east-1."
 Parameters:
   DomainName:
     Type: String
-    Default: 'photos.thaniri.ca'
+    Description: "The site's domain, e.g. photos.example.com. The S3 bucket gets the same name."
   HostedZoneId:
     Type: AWS::Route53::HostedZone::Id
-    Description: 'Route 53 hosted zone that DomainName lives in (thaniri.ca). A parameter because it cannot be derived from a subdomain.'
+    Description: 'Route 53 hosted zone that DomainName lives in (e.g. example.com). A parameter because it cannot be derived from a subdomain.'
   CertificateArn:
     Type: String
     Description: 'ARN of the us-east-1 ACM certificate (CertificateArn output of the certificate.yaml stack)'
@@ -50,7 +50,7 @@ Resources:
     # Creates a CloudFront Distribution which serves content from S3Bucket
     Properties:
       DistributionConfig:
-        Comment: 'photos.thaniri.ca'
+        Comment: !Ref DomainName
         Aliases:
           - !Ref DomainName
         DefaultRootObject: 'index.html'
@@ -109,7 +109,7 @@ Resources:
         HostedZoneId: 'Z2FDTNDATAQYW2'
   MonthlyBudget:
     Type: AWS::Budgets::Budget
-    # Alerts on the whole account's cost, not just this site's: the blog shares the account.
+    # Alerts on the whole account's cost, not just this site's, so anything else in the account counts too.
     # Catches runaway CloudFront or S3 traffic (bots, hotlinking) before it gets expensive.
     Properties:
       Budget:
