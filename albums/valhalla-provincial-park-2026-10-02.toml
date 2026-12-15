@@ -1,0 +1,33 @@
+folder = "Valhalla Provincial Park 2026-10-02"
+title = "Valhalla Provincial Park, British Columbia, Canada"
+cover = "DSC01434.jpg"
+
+[photos."DSC01434.jpg"]
+title = ""
+caption = "Cloudy conditions make for great opportunities to add texture to the sky."
+alt = "A mountain valley with pointy conifers, small ponds, and a leading dirt path to the right."
+
+[photos."DSC01446.jpg"]
+title = ""
+caption = "Lucifer Peak to looker's right, and my fiancée for perspective."
+alt = "A hiker underneath an imposing prominence silhouetted in front of a large ridge behind her."
+
+[photos."DSC01466.jpg"]
+title = ""
+caption = "A self portrait with a cloudy valley in the background."
+alt = "Two hikers posing for the camera with a large portion of the frame covered in boulders and with a cloudy valley in the background."
+
+[photos."DSC01485.jpg"]
+title = ""
+caption = "Just under Lucifer Peak, there is a ridge with incredible views. We didn't end up scrambling to the top of the summit, but were nonetheless pleased with the reward!"
+alt = "A hiker with outstretched arms on a distant ridge with jagged and glaciated peaks in the background."
+
+[photos."DSC01509.jpg"]
+title = ""
+caption = "This pond caught my eye with the interesting lines of the mountain I was currently on, and the layering effect of the mountains in the background."
+alt = "A small mountain lake over a drop-off with reflected conifers and mountain peaks in the far distance."
+
+[photos."DSC01514.jpg"]
+title = ""
+caption = "This valley is reminiscent of Yosemite, but looks far less walkable, and likely has more bears in it."
+alt = "A very wide shot of a sub-alpine valley tipped with rounded granite peaks that are just over the treeline."
