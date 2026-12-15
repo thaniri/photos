@@ -322,3 +322,22 @@ func TestAltNeverReusesTitleOrCaption(t *testing.T) {
 	mustContain(t, "p1 overlay", read(t, out, "album/a/p1/overlay.html"), `alt="A frozen lake below dark peaks."`)
 	mustContain(t, "q1 overlay", read(t, out, "album/b/q1/overlay.html"), `<p class="title">Old title</p>`, `<p class="caption">Old caption</p>`)
 }
+
+// The album description is a paragraph below the photo grid.
+func TestAlbumDescriptionBelowGrid(t *testing.T) {
+	out := write(t)
+	page := read(t, out, "album/a/index.html")
+	grid := strings.Index(page, `class="grid"`)
+	desc := strings.Index(page, `<p class="description">Snow.</p>`)
+	if grid < 0 || desc < 0 {
+		t.Fatalf("grid at %d, description at %d", grid, desc)
+	}
+	if desc < grid {
+		t.Errorf("description (at %d) comes before the grid (at %d)", desc, grid)
+	}
+	if last := strings.LastIndex(page, `class="cell"`); desc < last {
+		t.Errorf("description (at %d) comes before the last photo (at %d)", desc, last)
+	}
+	// Album b has no description: no empty paragraph.
+	mustNotContain(t, "album b", read(t, out, "album/b/index.html"), `class="description"`)
+}
