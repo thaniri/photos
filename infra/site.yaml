@@ -1,6 +1,6 @@
 ---
 AWSTemplateFormatVersion: "2010-09-09"
-Description: "Creates the private S3 bucket, CloudFront distribution and DNS records for a static photo site. Deploy in the bucket's region after the certificate.yaml stack has been deployed in us-east-1."
+Description: "Creates the private S3 bucket, CloudFront distribution and DNS records for a static photo site. Deploy in the bucket's region after the edge.yaml stack has been deployed in us-east-1."
 Parameters:
   DomainName:
     Type: String
@@ -10,7 +10,10 @@ Parameters:
     Description: 'Route 53 hosted zone that DomainName lives in (e.g. example.com). A parameter because it cannot be derived from a subdomain.'
   CertificateArn:
     Type: String
-    Description: 'ARN of the us-east-1 ACM certificate (CertificateArn output of the certificate.yaml stack)'
+    Description: 'ARN of the us-east-1 ACM certificate (CertificateArn output of the edge.yaml stack)'
+  WebAclArn:
+    Type: String
+    Description: 'ARN of the us-east-1 AWS WAF web ACL (WebAclArn output of the edge.yaml stack)'
   BudgetAlertEmail:
     Type: String
     AllowedPattern: '.+@.+'
@@ -103,6 +106,7 @@ Resources:
           - !Ref DomainName
         DefaultRootObject: 'index.html'
         Enabled: true
+        WebACLId: !Ref WebAclArn # AWS WAF (v2) web ACL, given by ARN: rate-limits each IP address
         ViewerCertificate:
           AcmCertificateArn: !Ref CertificateArn
           SslSupportMethod: 'sni-only'

@@ -156,7 +156,7 @@ region are set in `deploy.env`:
 
 | Stack | Region | Template | Creates |
 |---|---|---|---|
-| `CERT_STACK_NAME` | `us-east-1` (CloudFront only accepts certificates from there) | `infra/certificate.yaml` | ACM certificate, DNS-validated |
+| `EDGE_STACK_NAME` | `us-east-1` (CloudFront only accepts certificates and web ACLs from there) | `infra/edge.yaml` | ACM certificate, DNS-validated; AWS WAF web ACL that rate-limits each IP address |
 | `STACK_NAME` | `REGION` | `infra/site.yaml` | private S3 bucket that only CloudFront can read, CloudFront, Route 53 A and AAAA records, a $10/month budget alert |
 
 The hosted zone must already exist in Route 53. From the repo root:
@@ -167,19 +167,27 @@ The hosted zone must already exist in Route 53. From the repo root:
 zone_id="$(aws route53 list-hosted-zones-by-name --dns-name "$HOSTED_ZONE" \
   --query 'HostedZones[0].Id' --output text | cut -d/ -f3)"
 
-aws cloudformation deploy --region us-east-1 --stack-name "$CERT_STACK_NAME" \
-  --template-file infra/certificate.yaml \
+aws cloudformation deploy --region us-east-1 --stack-name "$EDGE_STACK_NAME" \
+  --template-file infra/edge.yaml \
   --parameter-overrides DomainName="$DOMAIN" HostedZoneId="$zone_id"
 
-cert_arn="$(aws cloudformation describe-stacks --region us-east-1 \
-  --stack-name "$CERT_STACK_NAME" \
-  --query "Stacks[0].Outputs[?OutputKey=='CertificateArn'].OutputValue" --output text)"
+edge_output() {
+  aws cloudformation describe-stacks --region us-east-1 --stack-name "$EDGE_STACK_NAME" \
+    --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
+}
+cert_arn="$(edge_output CertificateArn)"
+web_acl_arn="$(edge_output WebAclArn)"
 
 aws cloudformation deploy --region "$REGION" --stack-name "$STACK_NAME" \
   --template-file infra/site.yaml \
   --parameter-overrides DomainName="$DOMAIN" HostedZoneId="$zone_id" \
-    CertificateArn="$cert_arn" BudgetAlertEmail=<your email>
+    CertificateArn="$cert_arn" WebAclArn="$web_acl_arn" BudgetAlertEmail=<your email>
 ```
+
+Each IP address may make 1,000 requests in 5 minutes; past that, AWS WAF
+blocks it with a 403 until its rate drops. An album page with its thumbnails
+is about 30 requests, so visitors never get near it. Change it with
+`RateLimitPerIP=<n>` in the edge stack's `--parameter-overrides`.
 
 The budget covers the whole AWS account, not just this site. It emails
 `BudgetAlertEmail` when the month's spend passes 80% of $10, or is forecast to
@@ -209,7 +217,7 @@ web/static/            site.css, site.js, htmx.min.js (htmx 2.0.4, vendored)
 root/                  files copied to the site root: favicons (root_dir in site.toml)
 docs/                  how-to guide, design and plan
 deploy.env             deployment settings: domain, hosted zone, region, stack names
-infra/                 CloudFormation: certificate (us-east-1) and site stacks
+infra/                 CloudFormation: edge (us-east-1: certificate, web ACL) and site stacks
 hack/deploy.sh         build, upload to S3, invalidate CloudFront
 public/                build output (git-ignored)
 ```

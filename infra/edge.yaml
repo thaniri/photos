@@ -1,0 +1,59 @@
+---
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "Creates what the site's CloudFront distribution needs from us-east-1: its TLS certificate and its AWS WAF web ACL. Must be deployed in us-east-1 region, as CloudFront only accepts ACM certificates and web ACLs from there."
+Parameters:
+  DomainName:
+    Type: String
+  HostedZoneId:
+    Type: AWS::Route53::HostedZone::Id
+    Description: 'Route 53 hosted zone for DomainName, used to create the DNS validation record automatically'
+  RateLimitPerIP:
+    Type: Number
+    Default: 1000
+    MinValue: 100
+    Description: 'Requests one IP address may make in 5 minutes before it is blocked. An album page with all its thumbnails is about 30 requests.'
+Resources:
+  TLSCert: # CloudFormation creates the DNS validation CNAME in HostedZoneId and waits for the certificate to be issued
+    Type: AWS::CertificateManager::Certificate
+    # Requests a TLS Certificate from Amazon Certificate Manager
+    Properties:
+      DomainName: !Ref DomainName
+      DomainValidationOptions:
+        - DomainName: !Ref DomainName
+          HostedZoneId: !Ref HostedZoneId
+      ValidationMethod: 'DNS'
+  WebACL:
+    Type: AWS::WAFv2::WebACL
+    # Blocks any IP address that sends more than RateLimitPerIP requests in 5 minutes,
+    # so one scraper can't download the whole site over and over. Blocked requests get
+    # a 403 until the IP's rate drops back under the limit.
+    Properties:
+      Name: !Sub '${AWS::StackName}-web-acl'
+      Scope: 'CLOUDFRONT'
+      DefaultAction:
+        Allow: {}
+      VisibilityConfig:
+        SampledRequestsEnabled: true
+        CloudWatchMetricsEnabled: true
+        MetricName: !Sub '${AWS::StackName}-web-acl'
+      Rules:
+        - Name: 'rate-limit-per-ip'
+          Priority: 0
+          Action:
+            Block: {}
+          Statement:
+            RateBasedStatement:
+              Limit: !Ref RateLimitPerIP
+              EvaluationWindowSec: 300
+              AggregateKeyType: 'IP'
+          VisibilityConfig:
+            SampledRequestsEnabled: true
+            CloudWatchMetricsEnabled: true
+            MetricName: 'rate-limit-per-ip'
+Outputs:
+  CertificateArn:
+    Description: 'Pass this to the site stack as the CertificateArn parameter'
+    Value: !Ref TLSCert
+  WebAclArn:
+    Description: 'Pass this to the site stack as the WebAclArn parameter'
+    Value: !GetAtt WebACL.Arn
