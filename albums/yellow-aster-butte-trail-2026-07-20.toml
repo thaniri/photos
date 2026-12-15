@@ -1,21 +1,28 @@
+title = "Yellow Aster Butte Trail, Washington, United States of America"
 folder = "Yellow Aster Butte Trail 2026-07-20"
+cover = "DSC00968.jpg"
+description = """
+Spring comes late in the mountains! This July hike let us see the last of the snow melt for the summer as well as a multitude of beautiful mountain flowers blossoming.
+
+As with any outing, it's an opportunity to practice my photography.
+"""
 
 [photos."DSC00945.jpg"]
 title = ""
-caption = ""
-alt = ""
+caption = "When every angle is so beautiful, even a small scene on a hike turns into a memory."
+alt = "A hiker posing on a trail with bright green grass and conifer trees in the background."
 
 [photos."DSC00951.jpg"]
 title = ""
-caption = ""
-alt = ""
+caption = "Composition in photography is difficult to get right when being active! I wish I could have crouched down and gotten my subject to stand out from the horizon more."
+alt = "A hiker posing on a hill with wildflowers, mountains, and a snowy Mt. Baker in the far distance."
 
 [photos."DSC00961.jpg"]
 title = ""
-caption = ""
-alt = ""
+caption = "Composition in photography is also a skill to be practiced. The subject hiker is far too small to be noticed, especially on mobile screens."
+alt = "A hiker on a distant hill silhouetted against a clear blue sky. Mountains with patches of snow in the background."
 
 [photos."DSC00968.jpg"]
 title = ""
-caption = ""
-alt = ""
+caption = "This leading line shot tries to draw the viewer's eye down the trail we had been walking along this ridge."
+alt = "A perspective shot down a ridge with close up mountain flowers."
