@@ -22,6 +22,7 @@ go run ./cmd/photos serve        # if it isn't already running: http://localhost
 - [Fix wrong capture dates](#fix-wrong-capture-dates)
 - [Change the site title](#change-the-site-title)
 - [Change how shared links look](#change-how-shared-links-look)
+- [Block or allow a crawler](#block-or-allow-a-crawler)
 - [What the build warnings mean](#what-the-build-warnings-mean)
 
 ---
@@ -235,6 +236,14 @@ it, the preview tags are left out.
 
 Apps cache previews, so a change can take a while to show up for a link
 that was already shared.
+
+## Block or allow a crawler
+
+`web/templates/robots.txt` becomes the site's `/robots.txt`. It lets search
+engines in and asks AI training and dataset crawlers to stay out. To block
+another crawler, add a `User-agent: <name>` line to the first group, above
+`Disallow: /`. Well-behaved crawlers obey it; it can't stop the ones that
+don't.
 
 ## What the build warnings mean
 

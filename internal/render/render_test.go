@@ -102,7 +102,7 @@ func TestWriteFileTree(t *testing.T) {
 		"album/a/p2/index.html", "album/a/p2/overlay.html",
 		"album/a/p3/index.html", "album/a/p3/overlay.html",
 		"album/b/q1/index.html", "album/b/q1/overlay.html",
-		"favicon.ico", "favicon-32x32.png",
+		"favicon.ico", "favicon-32x32.png", "robots.txt",
 		"img/keep.jpg", Marker,
 	}
 	for _, f := range want {
@@ -457,5 +457,20 @@ func TestSummary(t *testing.T) {
 	got := summary("alpha beta gamma, delta", 18)
 	if got != "alpha beta gamma…" {
 		t.Errorf("summary cut = %q", got)
+	}
+}
+
+func TestRobots(t *testing.T) {
+	robots := read(t, write(t), "robots.txt")
+	mustContain(t, "robots.txt", robots,
+		"User-agent: GPTBot\n", "User-agent: ClaudeBot\n", "User-agent: Google-Extended\n",
+		"User-agent: CCBot\n", "User-agent: img2dataset\nUser-agent: PanguBot\nDisallow: /\n",
+		"User-agent: *\nDisallow: /album/*/overlay.html\n")
+	// Search engines stay allowed: no blanket Disallow for everyone.
+	if i := strings.Index(robots, "User-agent: *"); strings.Contains(robots[i:], "Disallow: /\n") {
+		t.Error("robots.txt disallows the whole site for every crawler")
+	}
+	for _, bot := range []string{"Googlebot", "Bingbot", "Applebot\n"} {
+		mustNotContain(t, "robots.txt", robots, "User-agent: "+bot)
 	}
 }

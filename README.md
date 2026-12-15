@@ -113,7 +113,7 @@ internal/imaging/      resize, rotate, JPEG encode
 internal/pipeline/     the three sizes, content-hash cache, pruning
 internal/site/         assembles albums: order, dates, covers, warnings, shooting details
 internal/render/       writes the HTML from the templates
-web/templates/         page templates (layout, front page, album, overlay, 404)
+web/templates/         page templates (layout, front page, album, overlay, 404) and robots.txt
 web/static/            site.css, site.js, htmx.min.js (htmx 2.0.4, vendored)
 web/root/              files served at the site root: favicons (copied from thaniri.ca)
 docs/                  how-to guide, design and plan

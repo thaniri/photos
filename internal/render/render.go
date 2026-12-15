@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	texttemplate "text/template"
 	"time"
 
 	"github.com/thaniri/photos/internal/site"
@@ -204,6 +205,9 @@ func Write(outDir string, s *site.Site) error {
 	if err := copyRoot(outDir); err != nil {
 		return err
 	}
+	if err := writeRobots(outDir, s); err != nil {
+		return err
+	}
 
 	albums, hero := views(s)
 	year := time.Now().Year()
@@ -347,6 +351,19 @@ func copyRoot(outDir string) error {
 		}
 	}
 	return nil
+}
+
+// writeRobots renders templates/robots.txt, a plain-text template.
+func writeRobots(outDir string, s *site.Site) error {
+	t, err := texttemplate.ParseFS(web.FS, "templates/robots.txt")
+	if err != nil {
+		return fmt.Errorf("templates: %w", err)
+	}
+	var buf bytes.Buffer
+	if err := t.Execute(&buf, s); err != nil {
+		return fmt.Errorf("render robots.txt: %w", err)
+	}
+	return writeFile(outDir, "robots.txt", buf.Bytes())
 }
 
 func writeTemplate(outDir, rel string, t *template.Template, name string, data any) error {
