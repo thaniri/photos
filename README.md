@@ -56,8 +56,9 @@ nix develop                      # opens a shell with the tools below
 | `exiftool` | reading photo metadata, copying the allowed fields onto outputs |
 | `awscli2`, `cfn-lint`, `shellcheck` | deploying, checking the stacks and the deploy script |
 
-The exact versions are pinned in `flake.lock`. Run `nix flake update` to move
-to newer versions; then run the tests.
+The exact versions are pinned in `flake.lock`. Dependabot opens a weekly PR
+when nixpkgs moves on, which merges itself once CI passes. To update by hand,
+run `nix flake update`, then run the tests.
 
 Every command below assumes you are inside `nix develop`. To run one command
 without entering the shell, use `nix develop --command <command>`. Go and
