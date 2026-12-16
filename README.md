@@ -218,3 +218,14 @@ none of it reaches the outputs. Keep them passing.
 - **Image sizes or quality:** `internal/pipeline` and `internal/imaging`.
   When you change how images are produced, bump `pipeline.Version` so every
   cached image is regenerated on the next build.
+
+## License
+
+The code, templates, scripts and infrastructure templates are under the
+[MIT License](LICENSE). `web/static/htmx.min.js` is htmx, vendored under its
+own license (0BSD).
+
+The site's own content is not covered: the album text in `albums/`, the
+settings in `site.toml`, the favicons in `root/`, and the photos themselves
+are © Marek Slabicki, all rights reserved. Replace them with your own (see
+[Make it your own](#make-it-your-own)).
