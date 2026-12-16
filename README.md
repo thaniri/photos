@@ -158,7 +158,8 @@ Three CloudFormation stacks, configured by `deploy.env`:
 | `STACK_NAME` | `REGION` | `infra/site.yaml` | private S3 bucket that only CloudFront can read, CloudFront, DNS records, a $10/month budget alert |
 | `PLAN_STACK_NAME` | `us-east-1` | `infra/plan.yaml` | subscribes the distribution to CloudFront's Free flat-rate plan |
 
-[docs/deploying.md](docs/deploying.md) walks through creating them, the
+`hack/deploy-infra.sh` creates or updates all three (`--dry-run` to check
+first). [docs/deploying.md](docs/deploying.md) walks through creating them, the
 first upload, checking the live site, changing the stacks later, and
 removing everything. Check the templates with `cfn-lint infra/*.yaml`
 before changing a stack.
@@ -183,6 +184,7 @@ docs/                  how-to guide, deployment guide, design and plan
 deploy.env             deployment settings: domain, hosted zone, region, stack names
 infra/                 CloudFormation: edge and plan (us-east-1) and site stacks
 hack/deploy.sh         build, upload to S3, invalidate CloudFront
+hack/deploy-infra.sh   create or update the CloudFormation stacks
 public/                build output (git-ignored)
 ```
 

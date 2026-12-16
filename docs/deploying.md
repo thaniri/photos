@@ -6,6 +6,7 @@ or remove it later. After the first time, publishing changes is just
 
 - [What gets created](#what-gets-created)
 - [Before you start](#before-you-start)
+- [The quick way: one script](#the-quick-way-one-script)
 - [1. Load the settings](#1-load-the-settings)
 - [2. Create the edge stack](#2-create-the-edge-stack)
 - [3. Create the site stack](#3-create-the-site-stack)
@@ -52,6 +53,29 @@ certificates and web ACLs from there, and flat-rate plans are managed there.
 `aws cloudformation deploy` waits until the stack is finished and prints
 `Successfully created/updated stack`. If it prints anything else, see
 [When something fails](#when-something-fails).
+
+## The quick way: one script
+
+`hack/deploy-infra.sh` does steps 1 to 4 below: it lints and validates the
+templates, finds the hosted zone, and creates or updates the three stacks in
+order, passing each one's outputs to the next.
+
+```sh
+hack/deploy-infra.sh --dry-run                               # check; change nothing
+BUDGET_ALERT_EMAIL=you@example.com hack/deploy-infra.sh      # first run
+hack/deploy-infra.sh                                         # later runs
+```
+
+- `--dry-run` shows what would change in stacks that exist, and stops at the
+  first one that doesn't, since the ones after it need its outputs.
+- `--no-plan` skips the plan stack, leaving the site on pay-as-you-go.
+- `BUDGET_ALERT_EMAIL` is only needed when the site stack is created. Later
+  runs keep the address it was created with.
+- It's safe to re-run: stacks with nothing to change are left alone, and it
+  stops with instructions if a stack is busy or failed while being created.
+
+Then continue at [5. Upload the site](#5-upload-the-site). The steps below
+do the same by hand.
 
 ## 1. Load the settings
 
