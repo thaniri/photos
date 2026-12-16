@@ -120,7 +120,10 @@ Resources:
               OriginAccessIdentity: '' # Empty: OAC replaces the legacy origin access identity
         HttpVersion: 'http2and3' # HTTP/3 (QUIC) for clients that support it, else HTTP/2
         IPV6Enabled: true
-        PriceClass: 'PriceClass_100' # EU and NA edge nodes only
+        # All edge locations. CloudFront's Free flat-rate plan (infra/plan.yaml) refuses a
+        # distribution limited to fewer (PriceClass_100 or _200): "not eligible for this
+        # subscription tier". On the plan, more edge locations cost nothing extra.
+        PriceClass: 'PriceClass_All'
         DefaultCacheBehavior:
           TargetOriginId: 'S3'
           ViewerProtocolPolicy: 'redirect-to-https'

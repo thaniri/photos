@@ -166,8 +166,9 @@ What the plan does:
   for a site this size.
 - While subscribed, the web ACL can't be detached from the distribution.
 
-If this stack fails, the distribution uses something the Free plan doesn't
-support, and the error says what. See
+If this stack fails with "not eligible for this subscription tier", the
+distribution uses something the Free plan doesn't support. The error doesn't
+say what. See
 [When something fails](#when-something-fails). The site works without the
 plan; it's just billed pay-as-you-go.
 
@@ -264,7 +265,7 @@ Common causes:
 | Edge stack waits a long time on `TLSCert` | The validation record can't be seen: check that the hosted zone is the one the domain's registrar points to, and that no CAA record on the zone forbids Amazon. |
 | Site stack: bucket already exists | Bucket names are global. Someone else, or an old stack, owns `DOMAIN`. Use another domain. |
 | Site stack: record already exists | `DOMAIN` already has A or AAAA records. Remove them, or use another domain. |
-| Plan stack: feature not supported | The distribution uses something the Free plan excludes; the error names it. Change `infra/site.yaml` and update the site stack, or skip the plan. |
+| Plan stack: "not eligible for this subscription tier" | The distribution uses something the Free plan doesn't support, and the error doesn't say what. One known cause: a price class other than `PriceClass_All`. Change `infra/site.yaml`, update the site stack, delete the failed plan stack and run it again; or skip the plan. |
 | Plan stack: account not eligible | The account is on the AWS Free Tier. Skip the plan. |
 | `hack/deploy.sh` can't find the stack | `STACK_NAME` or `REGION` in `deploy.env` don't match the site stack. |
 
