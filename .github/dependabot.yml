@@ -1,0 +1,18 @@
+# Weekly update PRs for Go modules and GitHub Actions. Patch and minor
+# updates merge themselves once CI passes
+# (.github/workflows/dependabot-automerge.yml); major updates wait for review.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "deps"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "ci"
