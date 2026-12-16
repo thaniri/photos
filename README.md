@@ -185,6 +185,7 @@ infra/                 CloudFormation: edge and plan (us-east-1) and site stacks
 hack/deploy.sh         build, upload to S3, invalidate CloudFront
 hack/deploy-infra.sh   create or update the CloudFormation stacks
 public/                build output (git-ignored)
+.github/               CI workflow, Dependabot config and its auto-merge workflow
 ```
 
 Templates and static files are compiled into the binary (`web/embed.go`).
@@ -205,6 +206,10 @@ Several tests make real JPEGs and run real exiftool, so run them inside
 `nix develop`. The metadata tests are the privacy safety net: they tag a
 sample photo with GPS, location, serial numbers and keywords, and check that
 none of it reaches the outputs. Keep them passing.
+
+CI (`.github/workflows/ci.yml`) runs the same checks, plus `shellcheck
+hack/*.sh` and `cfn-lint infra/*.yaml`, inside the Nix dev shell on every pull
+request and every push to `master`.
 
 ## Changing the site
 

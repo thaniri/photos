@@ -1,0 +1,63 @@
+# Tests, vet and formatting for the Go code, shellcheck for hack/, and
+# cfn-lint for infra/. Every job runs its commands inside the Nix dev shell,
+# so CI uses the same go, exiftool, shellcheck and cfn-lint versions as
+# local development (pinned in flake.lock).
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    name: Go
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: Build
+        run: nix develop --command go build ./...
+      - name: Vet
+        run: nix develop --command go vet ./...
+      - name: Check formatting
+        run: |
+          unformatted="$(nix develop --command gofmt -l .)"
+          if [[ -n "$unformatted" ]]; then
+            echo "These files need gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+      - name: Test
+        run: nix develop --command go test ./...
+
+  shellcheck:
+    name: shellcheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: shellcheck
+        run: nix develop --command shellcheck hack/*.sh
+
+  cfn-lint:
+    name: cfn-lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: cfn-lint
+        run: nix develop --command cfn-lint infra/*.yaml
