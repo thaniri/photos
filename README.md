@@ -10,7 +10,6 @@ Any photo editor works (Lightroom, Capture One, darktable, Apple Photos…), as
 long as it exports JPEGs into one folder per album.
 
 - How to do everyday things (add an album, captions, covers…): [docs/howto.md](docs/howto.md)
-- Why it's built this way: [the design](docs/superpowers/specs/2026-12-13-photo-portfolio-design.md)
 
 ## Make it your own
 
@@ -180,7 +179,7 @@ internal/render/       writes the HTML from the templates
 web/templates/         page templates (layout, front page, album, overlay, 404) and robots.txt
 web/static/            site.css, site.js, htmx.min.js (htmx 2.0.4, vendored)
 root/                  files copied to the site root: favicons (root_dir in site.toml)
-docs/                  how-to guide, deployment guide, design and plan
+docs/                  how-to guide, deployment guide
 deploy.env             deployment settings: domain, hosted zone, region, stack names
 infra/                 CloudFormation: edge and plan (us-east-1) and site stacks
 hack/deploy.sh         build, upload to S3, invalidate CloudFront
